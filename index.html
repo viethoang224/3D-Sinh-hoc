@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng 3D: Cơ chế Nhập bào (Endocytosis) & Lysosome</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #050a14;
+            color: #e2e8f0;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.7);
+        }
+        /* Range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+        .glass-panel {
+            background: rgba(10, 18, 34, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .label-3d {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            font-size: 11px;
+            font-weight: 500;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(7, 13, 25, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #f8fafc;
+            white-space: nowrap;
+            transition: opacity 0.25s ease;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Vùng chứa Canvas 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp nhãn 3D (Labels) -->
+    <div id="labels-container" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Tiêu đề góc trên trái -->
+    <div class="fixed top-4 left-4 z-20 max-w-xs sm:max-w-sm pointer-events-none">
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 pointer-events-auto">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-3 w-3 relative">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
+                </span>
+                <h1 class="text-sm sm:text-base font-bold tracking-wide text-white">CƠ CHẾ NHẬP BÀO (ENDOCYTOSIS)</h1>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-300 mt-1">
+                Mô phỏng 3D vận chuyển chất qua màng kép phospholipid và phân giải tại Lysosome.
+            </p>
+        </div>
+    </div>
+
+    <!-- Chú giải màu sắc (Legend) góc dưới trái (ẩn trên màn hình rất nhỏ khi mở bảng) -->
+    <div class="fixed bottom-32 left-4 z-20 hidden md:block">
+        <div class="glass-panel rounded-2xl p-3 text-xs space-y-1.5">
+            <div class="font-semibold text-cyan-300 text-[11px] uppercase tracking-wider mb-1">Chú giải mô hình</div>
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]"></span>
+                <span class="text-slate-200">Màng kép phospholipid</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"></span>
+                <span class="text-slate-200">Chất nhập bào (Ligand)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-purple-400 shadow-[0_0_6px_#c084fc]"></span>
+                <span class="text-slate-200">Thụ thể màng (Receptor)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full border border-emerald-400 bg-emerald-400/20"></span>
+                <span class="text-slate-200">Vỏ protein Clathrin</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500/80 border border-rose-300"></span>
+                <span class="text-slate-200">Lysosome & Enzyme thủy phân</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bảng chú thích khoa học (Góc trên phải, có thể thu gọn) -->
+    <div class="fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 md:w-96 max-h-[55vh] flex flex-col items-end pointer-events-none">
+        <div class="glass-panel rounded-2xl w-full pointer-events-auto overflow-hidden transition-all duration-300">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/60 bg-slate-900/40 cursor-pointer" id="toggle-info-btn">
+                <div class="flex items-center gap-2">
+                    <span id="stage-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                        GIAI ĐOẠN 1/5
+                    </span>
+                    <h2 id="stage-title" class="text-xs sm:text-sm font-semibold text-white truncate">Tiếp cận & gắn thụ thể</h2>
+                </div>
+                <button class="text-slate-400 hover:text-white p-1 transition-transform" id="info-chevron" aria-label="Thu gọn hoặc mở rộng">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+                    </svg>
+                </button>
+            </div>
+            <div id="info-content" class="p-4 text-xs sm:text-[13px] leading-relaxed text-slate-200 max-h-60 overflow-y-auto space-y-2.5">
+                <p id="stage-desc"></p>
+                <div class="pt-2 border-t border-slate-700/50 text-[11px] text-cyan-200/90 flex items-start gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-cyan-400 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="stage-mechanism"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thanh điều khiển chính (Cạnh dưới) -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-4xl">
+        <div class="glass-panel rounded-2xl p-3 sm:p-4 space-y-3">
+            <!-- Thanh tiến trình (Scrubber) & Các bước -->
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-1 sm:gap-2 overflow-x-auto pb-1">
+                    <button class="step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border" data-step="0">1. Gắn thụ thể</button>
+                    <button class="step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border" data-step="1">2. Lõm màng</button>
+                    <button class="step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border" data-step="2">3. Tách túi</button>
+                    <button class="step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border" data-step="3">4. Dung hợp</button>
+                    <button class="step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border" data-step="4">5. Phân giải</button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="time-display" class="text-[11px] font-mono text-cyan-300 w-10 text-right">0%</span>
+                    <input id="timeline-slider" type="range" min="0" max="100" step="0.1" value="0" class="w-full">
+                    <span class="text-[11px] font-mono text-slate-400 w-10">100%</span>
+                </div>
+            </div>
+
+            <!-- Các nút chức năng -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-700/50">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="prev-btn" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition" title="Giai đoạn trước">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                    <button id="play-pause-btn" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs sm:text-sm shadow-[0_0_15px_rgba(34,211,238,0.4)] transition">
+                        <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                        <svg id="pause-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 hidden" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                        </svg>
+                        <span id="play-text">Tạm dừng</span>
+                    </button>
+                    <button id="next-btn" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition" title="Giai đoạn sau">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                    <button id="reset-btn" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition text-xs" title="Chạy lại từ đầu">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Tốc độ & tùy chọn -->
+                <div class="flex flex-wrap items-center gap-3 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400">Tốc độ:</span>
+                        <input id="speed-slider" type="range" min="0.25" max="2.5" step="0.25" value="1" class="w-16 sm:w-20">
+                        <span id="speed-display" class="font-mono text-cyan-300 w-9">1.0x</span>
+                    </div>
+
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white">
+                        <input type="checkbox" id="auto-pause-toggle" class="rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500">
+                        <span class="text-[11px]">Tự dừng mỗi bước</span>
+                    </label>
+
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white">
+                        <input type="checkbox" id="labels-toggle" checked class="rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500">
+                        <span class="text-[11px]">Nhãn 3D</span>
+                    </label>
+
+                    <button id="reset-camera-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 text-[11px] text-slate-200 transition">
+                        Đặt lại góc nhìn
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. DỮ LIỆU KHOA HỌC 5 GIAI ĐOẠN (TIẾNG VIỆT)
+        // ============================================================
+        const STAGES = [
+            {
+                id: 0,
+                start: 0.0,
+                end: 0.2,
+                title: "Tiếp cận & gắn thụ thể",
+                desc: "Các phân tử chất cần nhập bào (Ligand) di chuyển tự do từ môi trường ngoại bào tiếp cận bề mặt màng sinh chất và liên kết đặc hiệu với các thụ thể màng (Receptor) xuyên màng.",
+                mechanism: "Cơ chế chính: Sự gắn kết đặc hiệu giữa Ligand và thụ thể giúp kích hoạt tín hiệu nội bào, tập trung các thụ thể vào vùng màng chuẩn bị lõm xuống."
+            },
+            {
+                id: 1,
+                start: 0.2,
+                end: 0.4,
+                title: "Màng lõm xuống tạo hố",
+                desc: "Vùng màng kép phospholipid chứa phức hợp thụ thể - ligand bắt đầu lõm dần vào trong tế bào chất, hình thành hố lõm phủ protein (clathrin-coated pit).",
+                mechanism: "Cơ chế chính: Các phân tử protein Clathrin ở mặt trong màng liên kết tạo thành bộ khung lưới đa giác, kéo căng và uốn cong màng sinh chất vào trong."
+            },
+            {
+                id: 2,
+                start: 0.4,
+                end: 0.6,
+                title: "Tách thành túi nội bào",
+                desc: "Cổ của hố lõm thắt hẹp lại và khép kín hoàn toàn, tách rời khỏi màng sinh chất để tạo thành túi nội bào (Endosome/Vesicle) mang theo các chất cần nhập bào.",
+                mechanism: "Cơ chế chính: Protein Dynamin bao quanh cổ hố lõm và sử dụng năng lượng GTP để 'cắt' đứt màng, giải phóng túi nội bào vào tế bào chất."
+            },
+            {
+                id: 3,
+                start: 0.6,
+                end: 0.8,
+                title: "Di chuyển & dung hợp",
+                desc: "Túi nội bào rụng dần lớp vỏ protein Clathrin, di chuyển sâu vào trong tế bào chất hướng về phía Lysosome và bắt đầu dung hợp màng với màng của bào quan đích.",
+                mechanism: "Cơ chế chính: Sau khi cởi áo Clathrin, túi nội bào di chuyển dọc khung xương tế bào và sử dụng protein SNARE để nhận diện, dung hợp với Lysosome."
+            },
+            {
+                id: 4,
+                start: 0.8,
+                end: 1.0,
+                title: "Giải phóng & xử lý chất",
+                desc: "Các phân tử chất được giải phóng hoàn toàn vào trong khoang Lysosome có môi trường axit. Các enzyme thủy phân tiếp cận và phân giải chúng thành các mảnh nhỏ hơn.",
+                mechanism: "Cơ chế chính: Lysosome chứa nhiều enzyme thủy phân hoạt động tối ưu ở pH thấp (~4.5 - 5.0), giúp phân hủy đại phân tử thành đơn phân cho tế bào tái sử dụng."
+            }
+        ];
+
+        // ============================================================
+        // 2. KHỞI TẠO CẢNH 3D THREE.JS
+        // ============================================================
+        let scene, camera, renderer, controls;
+        let container = document.getElementById('canvas-container');
+        let labelsContainer = document.getElementById('labels-container');
+
+        // Trạng thái mô phỏng
+        let progress = 0; // 0.0 -> 1.0
+        let isPlaying = true;
+        let speed = 1.0;
+        let autoPause = false;
+        let showLabels = true;
+        let currentStageIndex = 0;
+        let lastFrameTime = performance.now();
+
+        // Đối tượng 3D chính
+        let membraneLipids = [];
+        let ligands = [];
+        let receptors = [];
+        let vesicleGroup, clathrinShell, vesicleLipids = [];
+        let lysosomeGroup, lysosomeShell, enzymes = [];
+        let labelElements = {};
+
+        // Hằng số hình học
+        const MEMBRANE_Y = 3.2;
+        const LYSOSOME_POS = new THREE.Vector3(0, -4.2, 0);
+        const LYSOSOME_RADIUS = 2.4;
+
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050a14);
+            scene.fog = new THREE.FogExp2(0x050a14, 0.032);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 1.5, 19);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 7;
+            controls.maxDistance = 36;
+            controls.target.set(0, -0.5, 0);
+
+            // Ánh sáng
+            const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.1);
+            keyLight.position.set(10, 14, 12);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.PointLight(0x38bdf8, 1.2, 40);
+            rimLight.position.set(-10, 5, -8);
+            scene.add(rimLight);
+
+            const lysoLight = new THREE.PointLight(0xf43f5e, 1.0, 18);
+            lysoLight.position.set(0, -4.2, 2);
+            scene.add(lysoLight);
+
+            createBackgroundParticles();
+            createMembrane();
+            createReceptorsAndLigands();
+            createVesicle();
+            createLysosome();
+            createLabels();
+
+            window.addEventListener('resize', onWindowResize);
+            setupUI();
+            updateStageUI(0);
+        }
+
+        // Hạt bụi lơ lửng trong tế bào chất tạo chiều sâu
+        function createBackgroundParticles() {
+            const count = 220;
+            const geo = new THREE.BufferGeometry();
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 32;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 24 - 1;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0x38bdf8,
+                size: 0.08,
+                transparent: true,
+                opacity: 0.32
+            });
+            scene.add(new THREE.Points(geo, mat));
+        }
+
+        // 1. Màng kép phospholipid (mặt cắt cong nhẹ tạo cảm giác 3D dày dặn)
+        function createMembrane() {
+            const headGeo = new THREE.SphereGeometry(0.18, 12, 12);
+            const headMatTop = new THREE.MeshStandardMaterial({
+                color: 0x06b6d4,
+                emissive: 0x083344,
+                roughness: 0.3,
+                metalness: 0.2
+            });
+            const headMatBottom = new THREE.MeshStandardMaterial({
+                color: 0x3b82f6,
+                emissive: 0x172554,
+                roughness: 0.35,
+                metalness: 0.2
+            });
+            const tailGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.42, 6);
+            const tailMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                roughness: 0.7
+            });
+
+            const cols = 38;
+            const rows = 3;
+            for (let r = 0; r < rows; r++) {
+                const z = (r - 1) * 0.55;
+                for (let c = 0; c < cols; c++) {
+                    const x = (c - (cols - 1) / 2) * 0.48;
+
+                    const pairGroup = new THREE.Group();
+
+                    // Lớp trên
+                    const topHead = new THREE.Mesh(headGeo, headMatTop);
+                    topHead.position.y = 0.42;
+                    const topTail1 = new THREE.Mesh(tailGeo, tailMat);
+                    topTail1.position.set(-0.06, 0.19, 0);
+                    const topTail2 = new THREE.Mesh(tailGeo, tailMat);
+                    topTail2.position.set(0.06, 0.19, 0);
+
+                    // Lớp dưới
+                    const botHead = new THREE.Mesh(headGeo, headMatBottom);
+                    botHead.position.y = -0.42;
+                    const botTail1 = new THREE.Mesh(tailGeo, tailMat);
+                    botTail1.position.set(-0.06, -0.19, 0);
+                    const botTail2 = new THREE.Mesh(tailGeo, tailMat);
+                    botTail2.position.set(0.06, -0.19, 0);
+
+                    pairGroup.add(topHead, topTail1, topTail2, botHead, botTail1, botTail2);
+                    pairGroup.position.set(x, MEMBRANE_Y, z);
+                    scene.add(pairGroup);
+
+                    membraneLipids.push({
+                        group: pairGroup,
+                        baseX: x,
+                        baseZ: z,
+                        r: r
+                    });
+                }
+            }
+        }
+
+        // 2 & 3. Thụ thể màng (hình chữ Y) và Phân tử chất (Ligands)
+        function createReceptorsAndLigands() {
+            const receptorMat = new THREE.MeshStandardMaterial({
+                color: 0xc084fc,
+                emissive: 0x581c87,
+                roughness: 0.3,
+                metalness: 0.3
+            });
+            const ligandGeo = new THREE.IcosahedronGeometry(0.24, 1);
+            const ligandMat = new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                emissive: 0xd97706,
+                emissiveIntensity: 0.55,
+                roughness: 0.25,
+                metalness: 0.2
+            });
+
+            const receptorAngles = [-1.1, -0.55, 0, 0.55, 1.1];
+            receptorAngles.forEach((xOffset, idx) => {
+                // Tạo thụ thể chữ Y
+                const rec = new THREE.Group();
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8), receptorMat);
+                const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 8), receptorMat);
+                armL.position.set(-0.14, 0.5, 0);
+                armL.rotation.z = Math.PI / 5;
+                const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 8), receptorMat);
+                armR.position.set(0.14, 0.5, 0);
+                armR.rotation.z = -Math.PI / 5;
+                rec.add(stem, armL, armR);
+                rec.position.set(xOffset, MEMBRANE_Y + 0.3, 0);
+                scene.add(rec);
+
+                receptors.push({
+                    mesh: rec,
+                    baseX: xOffset,
+                    angleOnVesicle: (idx / receptorAngles.length) * Math.PI * 2
+                });
+
+                // Tạo Ligand tương ứng
+                const lig = new THREE.Mesh(ligandGeo, ligandMat.clone());
+                const startX = xOffset + (Math.random() - 0.5) * 1.4;
+                const startY = MEMBRANE_Y + 2.8 + Math.random() * 1.2;
+                const startZ = (Math.random() - 0.5) * 0.8;
+                lig.position.set(startX, startY, startZ);
+                scene.add(lig);
+
+                ligands.push({
+                    mesh: lig,
+                    startPos: new THREE.Vector3(startX, startY, startZ),
+                    receptorIndex: idx,
+                    angleOnVesicle: (idx / receptorAngles.length) * Math.PI * 2,
+                    driftDir: new THREE.Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8).normalize(),
+                    phase: Math.random() * Math.PI * 2
+                });
+            });
+        }
+
+        // 4. Túi nội bào (Vesicle) + Vỏ protein Clathrin
+        function createVesicle() {
+            vesicleGroup = new THREE.Group();
+
+            // Vòng phospholipid kép tạo túi nội bào
+            const headGeo = new THREE.SphereGeometry(0.14, 10, 10);
+            const outerMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x083344, roughness: 0.3 });
+            const innerMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x172554, roughness: 0.35 });
+
+            const count = 24;
+            const rOuter = 1.45;
+            const rInner = 1.05;
+
+            for (let i = 0; i < count; i++) {
+                const theta = (i / count) * Math.PI * 2;
+                const hOut = new THREE.Mesh(headGeo, outerMat);
+                hOut.position.set(Math.cos(theta) * rOuter, Math.sin(theta) * rOuter, 0);
+                const hIn = new THREE.Mesh(headGeo, innerMat);
+                hIn.position.set(Math.cos(theta) * rInner, Math.sin(theta) * rInner, 0);
+                vesicleGroup.add(hOut, hIn);
+                vesicleLipids.push(hOut, hIn);
+            }
+
+            // Vỏ cầu bán trong suốt để túi nhìn rõ khối 3D
+            const shellGeo = new THREE.SphereGeometry(1.38, 24, 24);
+            const shellMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                transparent: true,
+                opacity: 0.16,
+                roughness: 0.2,
+                depthWrite: false
+            });
+            vesicleGroup.add(new THREE.Mesh(shellGeo, shellMat));
+
+            // Vỏ protein Clathrin dạng lưới đa giác
+            const clathrinGeo = new THREE.IcosahedronGeometry(1.68, 1);
+            const clathrinMat = new THREE.MeshBasicMaterial({
+                color: 0x34d399,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.65
+            });
+            clathrinShell = new THREE.Mesh(clathrinGeo, clathrinMat);
+            vesicleGroup.add(clathrinShell);
+
+            vesicleGroup.position.set(0, MEMBRANE_Y - 1.6, 0);
+            vesicleGroup.scale.set(0.01, 0.01, 0.01);
+            vesicleGroup.visible = false;
+            scene.add(vesicleGroup);
+        }
+
+        // 5. Bào quan đích: Lysosome & Enzyme thủy phân
+        function createLysosome() {
+            lysosomeGroup = new THREE.Group();
+            lysosomeGroup.position.copy(LYSOSOME_POS);
+
+            // Màng ngoài Lysosome bán trong suốt
+            const outerGeo = new THREE.SphereGeometry(LYSOSOME_RADIUS, 36, 36);
+            const outerMat = new THREE.MeshStandardMaterial({
+                color: 0xe11d48,
+                emissive: 0x4c0519,
+                transparent: true,
+                opacity: 0.28,
+                roughness: 0.25,
+                metalness: 0.1,
+                depthWrite: false
+            });
+            lysosomeShell = new THREE.Mesh(outerGeo, outerMat);
+            lysosomeGroup.add(lysosomeShell);
+
+            // Viền màng sáng
+            const rimGeo = new THREE.TorusGeometry(LYSOSOME_RADIUS, 0.08, 12, 48);
+            const rimMat = new THREE.MeshBasicMaterial({
+                color: 0xfb7185,
+                transparent: true,
+                opacity: 0.45
+            });
+            const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+            lysosomeGroup.add(rimMesh);
+
+            // Các hạt Enzyme thủy phân bên trong
+            const enzymeGeo = new THREE.OctahedronGeometry(0.18, 0);
+            const enzymeMat = new THREE.MeshStandardMaterial({
+                color: 0x4ade80,
+                emissive: 0x16a34a,
+                emissiveIntensity: 0.6,
+                roughness: 0.3
+            });
+
+            for (let i = 0; i < 16; i++) {
+                const mesh = new THREE.Mesh(enzymeGeo, enzymeMat);
+                const r = 0.6 + Math.random() * 1.1;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = (Math.random() - 0.5) * Math.PI * 0.7;
+                mesh.position.set(
+                    r * Math.cos(phi) * Math.cos(theta),
+                    r * Math.sin(phi),
+                    r * Math.cos(phi) * Math.sin(theta) * 0.6
+                );
+                lysosomeGroup.add(mesh);
+                enzymes.push({
+                    mesh,
+                    basePos: mesh.position.clone(),
+                    speed: 0.8 + Math.random() * 1.2,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            scene.add(lysosomeGroup);
+        }
+
+        // Tạo các nhãn 3D theo dõi trực tiếp
+        function createLabels() {
+            const defs = [
+                { id: 'membrane', text: 'Màng kép phospholipid', color: 'border-cyan-400/50 text-cyan-200' },
+                { id: 'ligand', text: 'Chất nhập bào (Ligand)', color: 'border-amber-400/50 text-amber-200' },
+                { id: 'vesicle', text: 'Túi nội bào (Vesicle)', color: 'border-emerald-400/50 text-emerald-200' },
+                { id: 'lysosome', text: 'Lysosome & Enzyme', color: 'border-rose-400/50 text-rose-200' }
+            ];
+            defs.forEach(d => {
+                const el = document.createElement('div');
+                el.className = `label-3d ${d.color}`;
+                el.textContent = d.text;
+                labelsContainer.appendChild(el);
+                labelElements[d.id] = el;
+            });
+        }
+
+        function projectToScreen(vec3, el) {
+            if (!showLabels) {
+                el.style.opacity = '0';
+                return;
+            }
+            const p = vec3.clone().project(camera);
+            if (p.z > 1) {
+                el.style.opacity = '0';
+                return;
+            }
+            const x = (p.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-p.y * 0.5 + 0.5) * window.innerHeight;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.opacity = '1';
+        }
+
+        // ============================================================
+        // 3. CẬP NHẬT HOẠT ẢNH THEO TIẾN TRÌNH (0.0 -> 1.0)
+        // ============================================================
+        function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+        function smoothstep(v) { return v * v * (3 - 2 * v); }
+
+        function updateSimulation(t, elapsed) {
+            // Chia 5 giai đoạn đều nhau:
+            // GĐ 1: 0.00 - 0.20 (Tiếp cận và gắn thụ thể)
+            // GĐ 2: 0.20 - 0.40 (Màng lõm xuống tạo hố)
+            // GĐ 3: 0.40 - 0.60 (Tách thành túi nội bào)
+            // GĐ 4: 0.60 - 0.80 (Di chuyển & dung hợp)
+            // GĐ 5: 0.80 - 1.00 (Giải phóng & phân giải)
+
+            const p1 = smoothstep(clamp01(t / 0.2));
+            const p2 = smoothstep(clamp01((t - 0.2) / 0.2));
+            const p3 = smoothstep(clamp01((t - 0.4) / 0.2));
+            const p4 = smoothstep(clamp01((t - 0.6) / 0.2));
+            const p5 = smoothstep(clamp01((t - 0.8) / 0.2));
+
+            // 1. Độ lõm của màng tế bào
+            let pitDepth = 0;
+            if (t < 0.4) {
+                pitDepth = p2 * 2.5;
+            } else if (t < 0.6) {
+                // Cổ màng đóng lại dần và trả về phẳng
+                pitDepth = (1 - p3) * 2.5;
+            } else {
+                pitDepth = 0;
+            }
+
+            membraneLipids.forEach(item => {
+                const dist = Math.abs(item.baseX);
+                const wave = Math.sin(elapsed * 1.4 + item.baseX * 0.6) * 0.04;
+                if (dist < 2.2) {
+                    const factor = Math.cos((dist / 2.2) * (Math.PI / 2));
+                    const drop = pitDepth * factor * factor;
+                    item.group.position.y = MEMBRANE_Y - drop + wave;
+                    // Nghiêng nhẹ lipid tạo thành thành hố lõm
+                    const slope = (item.baseX / 2.2) * pitDepth * 0.35;
+                    item.group.rotation.z = slope * (dist > 0.2 ? 1 : 0);
+                } else {
+                    item.group.position.y = MEMBRANE_Y + wave;
+                    item.group.rotation.z = 0;
+                }
+            });
+
+            // 2. Túi nội bào (Vesicle) & Vỏ Clathrin
+            if (t < 0.38) {
+                vesicleGroup.visible = false;
+            } else if (t < 0.6) {
+                vesicleGroup.visible = true;
+                const emerge = smoothstep(clamp01((t - 0.38) / 0.18));
+                vesicleGroup.scale.setScalar(Math.max(0.01, emerge));
+                vesicleGroup.position.set(0, MEMBRANE_Y - 1.5 - emerge * 0.7, 0);
+                clathrinShell.material.opacity = 0.65 * emerge;
+                clathrinShell.rotation.y += 0.005;
+            } else if (t < 0.8) {
+                vesicleGroup.visible = true;
+                // Di chuyển từ dưới màng xuống chạm Lysosome
+                const yPos = THREE.MathUtils.lerp(MEMBRANE_Y - 2.2, LYSOSOME_POS.y + LYSOSOME_RADIUS - 0.4, p4);
+                vesicleGroup.position.set(0, yPos, 0);
+                // Khi chạm Lysosome, túi bắt đầu dung hợp (thu nhỏ nhẹ, hòa tan)
+                const fuseScale = t > 0.72 ? 1 - ((t - 0.72) / 0.08) * 0.35 : 1;
+                vesicleGroup.scale.setScalar(fuseScale);
+                // Rụng dần lớp áo Clathrin
+                clathrinShell.material.opacity = Math.max(0, 0.65 * (1 - p4 * 1.4));
+                clathrinShell.rotation.y += 0.01;
+            } else {
+                // Dung hợp hoàn toàn vào Lysosome
+                const fadeOut = 1 - clamp01(p5 * 2.5);
+                vesicleGroup.visible = fadeOut > 0.02;
+                vesicleGroup.scale.setScalar(Math.max(0.01, 0.65 * fadeOut));
+                vesicleGroup.position.set(0, LYSOSOME_POS.y + 0.6, 0);
+                clathrinShell.material.opacity = 0;
+            }
+
+            // 3. Thụ thể (Receptors)
+            receptors.forEach((rec, idx) => {
+                if (t < 0.42) {
+                    const dist = Math.abs(rec.baseX);
+                    const factor = dist < 2.2 ? Math.cos((dist / 2.2) * (Math.PI / 2)) : 0;
+                    const drop = pitDepth * factor * factor;
+                    rec.mesh.position.set(rec.baseX * (1 - p2 * 0.45), MEMBRANE_Y + 0.3 - drop, 0);
+                    rec.mesh.rotation.z = rec.baseX * p2 * 0.25;
+                    rec.mesh.visible = true;
+                } else if (t < 0.8) {
+                    // Đi theo bên trong túi nội bào
+                    const a = rec.angleOnVesicle;
+                    rec.mesh.position.set(
+                        vesicleGroup.position.x + Math.cos(a) * 0.75 * vesicleGroup.scale.x,
+                        vesicleGroup.position.y + Math.sin(a) * 0.75 * vesicleGroup.scale.y,
+                        0
+                    );
+                    rec.mesh.rotation.z = a + Math.PI / 2;
+                    rec.mesh.visible = true;
+                } else {
+                    rec.mesh.visible = false;
+                }
+            });
+
+            // 4. Các phân tử chất nhập bào (Ligands)
+            ligands.forEach((lig, idx) => {
+                const rec = receptors[lig.receptorIndex];
+                if (t < 0.2) {
+                    // Tiếp cận và gắn vào đầu thụ thể
+                    const targetPos = rec.mesh.position.clone().add(new THREE.Vector3(0, 0.65, 0));
+                    lig.mesh.position.lerpVectors(lig.startPos, targetPos, p1);
+                    lig.mesh.scale.setScalar(1);
+                    lig.mesh.material.emissiveIntensity = 0.55;
+                } else if (t < 0.42) {
+                    // Bám chặt vào thụ thể khi màng lõm
+                    lig.mesh.position.copy(rec.mesh.position).add(new THREE.Vector3(0, 0.62, 0));
+                    lig.mesh.scale.setScalar(1);
+                } else if (t < 0.8) {
+                    // Nằm gọn trong lòng túi nội bào
+                    const a = lig.angleOnVesicle + elapsed * 0.4;
+                    lig.mesh.position.set(
+                        vesicleGroup.position.x + Math.cos(a) * 0.55 * vesicleGroup.scale.x,
+                        vesicleGroup.position.y + Math.sin(a) * 0.55 * vesicleGroup.scale.y,
+                        Math.sin(elapsed + idx) * 0.15
+                    );
+                    lig.mesh.scale.setScalar(1);
+                } else {
+                    // Giai đoạn 5: Giải phóng vào trong Lysosome & bị enzyme phân giải (nhỏ dần và tan rã)
+                    const releasePos = LYSOSOME_POS.clone().add(
+                        lig.driftDir.clone().multiplyScalar(0.35 + p5 * 1.1)
+                    );
+                    lig.mesh.position.lerp(releasePos, 0.12);
+                    const degradeScale = Math.max(0.18, 1 - p5 * 0.78);
+                    lig.mesh.scale.setScalar(degradeScale);
+                    lig.mesh.rotation.x += 0.04;
+                    lig.mesh.rotation.y += 0.05;
+                    // Chuyển dần màu sang xanh nhạt khi bị phân giải
+                    lig.mesh.material.emissiveIntensity = 0.55 * (1 - p5 * 0.5);
+                }
+            });
+
+            // 5. Chuyển động của Lysosome & Enzyme thủy phân
+            lysosomeGroup.scale.setScalar(1 + Math.sin(elapsed * 2.0) * 0.015 + (t > 0.75 ? 0.04 : 0));
+            enzymes.forEach(e => {
+                const activity = t > 0.8 ? 2.2 : 1.0;
+                e.mesh.position.x = e.basePos.x + Math.sin(elapsed * e.speed * activity + e.phase) * 0.22;
+                e.mesh.position.y = e.basePos.y + Math.cos(elapsed * e.speed * activity + e.phase) * 0.22;
+                e.mesh.rotation.x += 0.015 * activity;
+                e.mesh.rotation.y += 0.02 * activity;
+            });
+
+            // Cập nhật vị trí nhãn 3D
+            projectToScreen(new THREE.Vector3(-4.5, MEMBRANE_Y + 0.9, 0), labelElements.membrane);
+            projectToScreen(ligands[2].mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)), labelElements.ligand);
+            if (vesicleGroup.visible && t < 0.82) {
+                projectToScreen(vesicleGroup.position.clone().add(new THREE.Vector3(2.2, 0, 0)), labelElements.vesicle);
+            } else {
+                labelElements.vesicle.style.opacity = '0';
+            }
+            projectToScreen(LYSOSOME_POS.clone().add(new THREE.Vector3(2.9, -0.5, 0)), labelElements.lysosome);
+        }
+
+        // ============================================================
+        // 4. VÒNG LẶP ANIMATION & GIAO DIỆN
+        // ============================================================
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+
+            if (isPlaying) {
+                const oldStage = getStageIndex(progress);
+                // Tổng chu kỳ chuẩn ở 1x là ~22 giây
+                progress += (dt / 22) * speed;
+                if (progress >= 1) {
+                    progress = 1;
+                    isPlaying = false;
+                    syncPlayButton();
+                } else {
+                    const newStage = getStageIndex(progress);
+                    if (newStage !== oldStage && autoPause) {
+                        isPlaying = false;
+                        syncPlayButton();
+                    }
+                }
+                document.getElementById('timeline-slider').value = (progress * 100).toFixed(1);
+                document.getElementById('time-display').textContent = `${Math.round(progress * 100)}%`;
+            }
+
+            const stageIdx = getStageIndex(progress);
+            if (stageIdx !== currentStageIndex) {
+                updateStageUI(stageIdx);
+            }
+
+            updateSimulation(progress, now * 0.001);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function getStageIndex(p) {
+            if (p < 0.2) return 0;
+            if (p < 0.4) return 1;
+            if (p < 0.6) return 2;
+            if (p < 0.8) return 3;
+            return 4;
+        }
+
+        function updateStageUI(idx) {
+            currentStageIndex = idx;
+            const st = STAGES[idx];
+            document.getElementById('stage-badge').textContent = `GIAI ĐOẠN ${idx + 1}/5`;
+            document.getElementById('stage-title').textContent = st.title;
+            document.getElementById('stage-desc').textContent = st.desc;
+            document.getElementById('stage-mechanism').textContent = st.mechanism;
+
+            document.querySelectorAll('.step-btn').forEach((btn, i) => {
+                if (i === idx) {
+                    btn.className = 'step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-semibold transition-all border bg-cyan-500/25 border-cyan-400 text-cyan-200 shadow-[0_0_10px_rgba(34,211,238,0.25)]';
+                } else {
+                    btn.className = 'step-btn flex-1 min-w-[60px] py-1 px-2 rounded-lg text-[10px] sm:text-xs font-medium transition-all border bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white hover:border-slate-500';
+                }
+            });
+        }
+
+        function syncPlayButton() {
+            const playIcon = document.getElementById('play-icon');
+            const pauseIcon = document.getElementById('pause-icon');
+            const playText = document.getElementById('play-text');
+            if (isPlaying) {
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                playText.textContent = 'Tạm dừng';
+            } else {
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                playText.textContent = 'Tiếp tục';
+            }
+        }
+
+        function jumpToStage(idx) {
+            const clamped = Math.max(0, Math.min(4, idx));
+            progress = STAGES[clamped].start + 0.005;
+            document.getElementById('timeline-slider').value = (progress * 100).toFixed(1);
+            document.getElementById('time-display').textContent = `${Math.round(progress * 100)}%`;
+            updateStageUI(clamped);
+        }
+
+        function setupUI() {
+            syncPlayButton();
+
+            document.getElementById('play-pause-btn').addEventListener('click', () => {
+                if (progress >= 0.999) progress = 0;
+                isPlaying = !isPlaying;
+                syncPlayButton();
+            });
+
+            document.getElementById('reset-btn').addEventListener('click', () => {
+                progress = 0;
+                isPlaying = true;
+                syncPlayButton();
+                updateStageUI(0);
+            });
+
+            document.getElementById('prev-btn').addEventListener('click', () => {
+                jumpToStage(currentStageIndex - 1);
+            });
+
+            document.getElementById('next-btn').addEventListener('click', () => {
+                jumpToStage(currentStageIndex + 1);
+            });
+
+            document.querySelectorAll('.step-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    jumpToStage(parseInt(btn.dataset.step));
+                });
+            });
+
+            const slider = document.getElementById('timeline-slider');
+            slider.addEventListener('input', (e) => {
+                progress = parseFloat(e.target.value) / 100;
+                document.getElementById('time-display').textContent = `${Math.round(progress * 100)}%`;
+                updateStageUI(getStageIndex(progress));
+            });
+
+            const speedSlider = document.getElementById('speed-slider');
+            speedSlider.addEventListener('input', (e) => {
+                speed = parseFloat(e.target.value);
+                document.getElementById('speed-display').textContent = `${speed.toFixed(2).replace(/\.00$/, '.0')}x`;
+            });
+
+            document.getElementById('auto-pause-toggle').addEventListener('change', (e) => {
+                autoPause = e.target.checked;
+            });
+
+            document.getElementById('labels-toggle').addEventListener('change', (e) => {
+                showLabels = e.target.checked;
+            });
+
+            document.getElementById('reset-camera-btn').addEventListener('click', () => {
+                camera.position.set(0, 1.5, 19);
+                controls.target.set(0, -0.5, 0);
+                controls.update();
+            });
+
+            // Thu gọn / mở rộng bảng chú thích khoa học
+            const toggleInfoBtn = document.getElementById('toggle-info-btn');
+            const infoContent = document.getElementById('info-content');
+            const chevron = document.getElementById('info-chevron');
+            let infoOpen = true;
+            toggleInfoBtn.addEventListener('click', () => {
+                infoOpen = !infoOpen;
+                if (infoOpen) {
+                    infoContent.classList.remove('hidden');
+                    chevron.style.transform = 'rotate(0deg)';
+                } else {
+                    infoContent.classList.add('hidden');
+                    chevron.style.transform = 'rotate(180deg)';
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = function () {
+            initThree();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
