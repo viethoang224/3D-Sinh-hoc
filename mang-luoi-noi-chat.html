@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Mạng Lưới Nội Chất</title>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 23, 42, 0.8);
+      --border-panel: rgba(56, 189, 248, 0.3);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text-main: #f0f9ff;
+      --text-muted: #bae6fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0f1f3d 0%, #060b19 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 350px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #e0f2fe;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #082f49;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #e0f2fe;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(186, 230, 253, 0.2);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #bae6fd;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(186, 230, 253, 0.2);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Mạng Lưới Nội Chất (ER)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Mạng lưới nội chất</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#a855f7;"></span>Nhân tế bào</div>
+      <div class="legend-item"><span class="dot" style="background:#0284c7;"></span>ER hạt (RER)</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>Ribosome</div>
+      <div class="legend-item"><span class="dot" style="background:#14b8a6;"></span>ER trơn (SER)</div>
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Túi vận chuyển</div>
+      <div class="legend-item"><span class="dot" style="background:#e879f9;"></span>Lỗ nhân</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Tổng quan cấu trúc Mạng lưới nội chất",
+        desc: "Mạng lưới nội chất (ER) là hệ thống màng đơn khép kín gồm các xoang và ống dẹt thông nhau, nối tiếp trực tiếp với màng ngoài của nhân tế bào. Hệ thống này chia làm 2 vùng: ER hạt (xanh dương) và ER trơn (xanh ngọc).",
+        camPos: new THREE.Vector3(0.5, 5.8, 12.2),
+        target: new THREE.Vector3(0.6, 0, 0),
+        focus: "all"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Nhân tế bào & Mạng lưới nội chất hạt (RER)",
+        desc: "RER nằm ngay sát màng nhân, cấu tạo từ các túi dẹt (cisternae) xếp song song. Mặt ngoài màng đính dày đặc các hạt ribosome (màu vàng). Chức năng chính là tổng hợp protein tiết, protein màng và protein trong tiêu thể.",
+        camPos: new THREE.Vector3(-4.2, 3.2, 7.6),
+        target: new THREE.Vector3(-1.2, 0, 0),
+        focus: "rer"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Mạng lưới nội chất trơn (SER)",
+        desc: "Nối tiếp ra phía ngoài RER là hệ thống ống phân nhánh không đính ribosome gọi là ER trơn. SER đảm nhiệm tổng hợp lipid (phospholipid, steroid), chuyển hóa carbohydrate, dự trữ ion Ca²⁺ và giải độc thuốc, chất độc (nhiều ở tế bào gan).",
+        camPos: new THREE.Vector3(6.8, 3.5, 7.0),
+        target: new THREE.Vector3(3.2, 0, 0.2),
+        focus: "ser"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Liên thông & phân phối trong tế bào",
+        desc: "Lòng của ER hạt và ER trơn thông trực tiếp với nhau cũng như với khoang quanh nhân. Nhờ đó, các phân tử protein và lipid sau khi tổng hợp được cuộn gập, gắn nhóm đường và di chuyển liên tục trong hệ thống xoang.",
+        camPos: new THREE.Vector3(1.2, 6.2, -8.5),
+        target: new THREE.Vector3(1.0, 0, 0),
+        focus: "all"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Nảy chồi túi tiết vận chuyển (Vesicles)",
+        desc: "Các protein và lipid hoàn thiện sơ bộ sẽ được đóng gói vào các túi vận chuyển (màu cam) nảy chồi từ bề mặt ER. Những túi này di chuyển đến bộ máy Golgi để tiếp tục biến đổi, phân loại và xuất bào.",
+        camPos: new THREE.Vector3(4.2, 2.8, 6.5),
+        target: new THREE.Vector3(2.5, 0.4, 1.2),
+        focus: "vesicles"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 24;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.75));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(10, 14, 10);
+    scene.add(mainLight);
+
+    const backLight = new THREE.PointLight(0x38bdf8, 1.5, 30);
+    backLight.position.set(-8, 4, -10);
+    scene.add(backLight);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // --- 1. NHÂN TẾ BÀO (NỀN ĐỂ NỐI LIỀN ER) ---
+    const nucleusGroup = new THREE.Group();
+    nucleusGroup.position.set(-2.8, 0, 0);
+
+    const nucleusGeo = new THREE.SphereGeometry(2.05, 40, 32);
+    const nucleusMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7e22ce,
+      emissive: 0x3b0764,
+      roughness: 0.4,
+      metalness: 0.1
+    });
+    const nucleus = new THREE.Mesh(nucleusGeo, nucleusMat);
+    nucleusGroup.add(nucleus);
+
+    // Lỗ nhân (InstancedMesh)
+    const poreGeo = new THREE.TorusGeometry(0.11, 0.035, 8, 16);
+    const poreMat = new THREE.MeshStandardMaterial({ color: 0xe879f9, roughness: 0.3 });
+    const poreCount = 36;
+    const pores = new THREE.InstancedMesh(poreGeo, poreMat, poreCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < poreCount; i++) {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / poreCount);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = 2.04;
+      const pos = new THREE.Vector3(
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+      dummy.position.copy(pos);
+      dummy.lookAt(pos.clone().multiplyScalar(2));
+      dummy.updateMatrix();
+      pores.setMatrixAt(i, dummy.matrix);
+    }
+    nucleusGroup.add(pores);
+    rootGroup.add(nucleusGroup);
+
+    // --- 2. MẠNG LƯỚI NỘI CHẤT HẠT (RER) - CÁC TÚI DẸT BAO QUANH NHÂN ---
+    const rerGroup = new THREE.Group();
+    const rerMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0284c7,
+      emissive: 0x082f49,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.92
+    });
+
+    const ribosomePositions = [];
+    for (let layer = 0; layer < 4; layer++) {
+      const radius = 2.6 + layer * 0.68;
+      const arcAngle = Math.PI * 0.85 - layer * 0.08;
+      const height = 2.5 - layer * 0.25;
+
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, radius + 0.14, -arcAngle / 2, arcAngle / 2, false);
+      shape.absarc(0, 0, radius - 0.14, arcAngle / 2, -arcAngle / 2, true);
+      shape.closePath();
+
+      const extrudeSettings = {
+        depth: height,
+        bevelEnabled: true,
+        bevelThickness: 0.09,
+        bevelSize: 0.06,
+        bevelSegments: 3
+      };
+
+      const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geo.center();
+      const sheet = new THREE.Mesh(geo, rerMat);
+      sheet.position.set(-2.8 + radius * 0.68, 0, 0);
+      sheet.rotation.x = Math.PI / 2;
+      sheet.rotation.z = 0;
+      rerGroup.add(sheet);
+
+      // Tạo tọa độ hạt ribosome bám trên bề mặt ngoài mỗi lớp RER
+      const riboPerLayer = 28;
+      for (let j = 0; j < riboPerLayer; j++) {
+        const ang = -arcAngle / 2 + (j / riboPerLayer) * arcAngle;
+        const rOut = radius + 0.2;
+        const rx = -2.8 + Math.cos(ang) * rOut;
+        const rz = Math.sin(ang) * rOut;
+        const ry = (Math.random() - 0.5) * (height - 0.35);
+        ribosomePositions.push(new THREE.Vector3(rx, ry, rz));
+      }
+    }
+
+    // Vẽ toàn bộ Ribosome bằng InstancedMesh
+    const riboGeo = new THREE.SphereGeometry(0.085, 8, 8);
+    const riboMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0x713f12,
+      roughness: 0.3
+    });
+    const riboInstanced = new THREE.InstancedMesh(riboGeo, riboMat, ribosomePositions.length);
+    ribosomePositions.forEach((pos, idx) => {
+      dummy.position.copy(pos);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      riboInstanced.setMatrixAt(idx, dummy.matrix);
+    });
+    rerGroup.add(riboInstanced);
+    rootGroup.add(rerGroup);
+
+    // --- 3. MẠNG LƯỚI NỘI CHẤT TRƠN (SER) - HỆ THỐNG ỐNG PHÂN NHÁNH ---
+    const serGroup = new THREE.Group();
+    const serMat = new THREE.MeshPhysicalMaterial({
+      color: 0x14b8a6,
+      emissive: 0x042f2e,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.94
+    });
+
+    const serPaths = [
+      [ [1.9, 0.2, 0.5], [2.8, 0.5, 0.9], [3.6, 0.2, 0.3], [4.3, -0.3, 0.8] ],
+      [ [2.0, -0.4, -0.3], [2.9, -0.6, -0.9], [3.7, -0.2, -0.6], [4.4, 0.3, -1.1] ],
+      [ [2.5, 0.8, 0.1], [3.3, 1.1, 0.6], [4.0, 0.9, 0.0], [4.5, 0.4, 0.4] ],
+      [ [2.6, -0.8, 0.4], [3.4, -1.1, 0.1], [4.1, -0.8, 0.5], [4.6, -0.4, -0.2] ],
+      [ [3.1, 0.1, 0.8], [3.3, -0.2, -0.2], [3.5, 0.6, -0.8] ],
+      [ [3.8, 0.4, 0.5], [4.0, -0.5, -0.2], [4.2, 0.1, -0.8] ]
+    ];
+
+    serPaths.forEach((pts) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.22, 14, false);
+      const tube = new THREE.Mesh(tubeGeo, serMat);
+      serGroup.add(tube);
+
+      // Bo tròn 2 đầu ống
+      const capGeo = new THREE.SphereGeometry(0.22, 12, 12);
+      const startCap = new THREE.Mesh(capGeo, serMat);
+      startCap.position.set(...pts[0]);
+      serGroup.add(startCap);
+
+      const endCap = new THREE.Mesh(capGeo, serMat);
+      endCap.position.set(...pts[pts.length - 1]);
+      serGroup.add(endCap);
+    });
+    rootGroup.add(serGroup);
+
+    // --- 4. TÚI VẬN CHUYỂN (VESICLES) NẢY CHỒI TỪ ER ---
+    const vesicleGroup = new THREE.Group();
+    const vesicleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfb923c,
+      emissive: 0x7c2d12,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.92
+    });
+    const vesicleGeo = new THREE.SphereGeometry(0.22, 16, 16);
+
+    const vesicles = [];
+    for (let i = 0; i < 10; i++) {
+      const v = new THREE.Mesh(vesicleGeo, vesicleMat);
+      v.userData = {
+        phase: (i / 10) * Math.PI * 2,
+        speed: 0.45 + (i % 3) * 0.15,
+        startY: (Math.random() - 0.5) * 1.8,
+        startZ: (Math.random() - 0.5) * 1.8
+      };
+      vesicleGroup.add(v);
+      vesicles.push(v);
+    }
+    rootGroup.add(vesicleGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      // Nhấn mạnh vùng cấu trúc đang thuyết minh
+      rerMat.opacity = (st.focus === 'ser') ? 0.38 : 0.94;
+      serMat.opacity = (st.focus === 'rer') ? 0.38 : 0.95;
+      vesicleMat.opacity = (st.focus === 'vesicles' || st.focus === 'all') ? 0.96 : 0.45;
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      if (isPlaying) {
+        rootGroup.rotation.y += delta * 0.12 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+
+        const st = stages[currentStage];
+        camera.position.lerp(st.camPos, 0.025);
+        controls.target.lerp(st.target, 0.03);
+      }
+
+      // Hiệu ứng túi tiết nảy chồi và di chuyển ra xa khỏi ER
+      vesicles.forEach((v) => {
+        const d = v.userData;
+        const t = ((elapsed * d.speed * speed) + d.phase) % 1;
+        const x = 3.2 + t * 2.8;
+        const y = d.startY + Math.sin(t * Math.PI * 2) * 0.25;
+        const z = d.startZ + Math.cos(t * Math.PI) * 0.4;
+        v.position.set(x, y, z);
+        const s = t < 0.15 ? t / 0.15 : (t > 0.85 ? (1 - t) / 0.15 : 1.0);
+        v.scale.setScalar(Math.max(0.01, s));
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
