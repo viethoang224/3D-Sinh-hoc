@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Trung Thể</title>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 24, 34, 0.82);
+      --border-panel: rgba(251, 146, 60, 0.34);
+      --accent: #fb923c;
+      --accent-hover: #f97316;
+      --text-main: #fff7ed;
+      --text-muted: #fed7aa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #2a1810 0%, #0d0806 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 345px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #ffedd5;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 345px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #431407;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #ffedd5;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(254, 215, 170, 0.22);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #fed7aa;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(251, 146, 60, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(251, 146, 60, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #431407;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(254, 215, 170, 0.22);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Trung Thể (Centrosome)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Trung thể</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Trung tử mẹ (Mother)</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>Trung tử con (Daughter)</div>
+      <div class="legend-item"><span class="dot" style="background:#a78bfa;"></span>Chất quanh trung tử (PCM)</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Vi ống tỏa tia (MTOC)</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Vòng γ-TuRC</div>
+      <div class="legend-item"><span class="dot" style="background:#f43f5e;"></span>Sợi thoi vô sắc</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Tổng quan cấu trúc Trung thể",
+        desc: "Trung thể là bào quan không có màng bao bọc, nằm gần nhân tế bào động vật. Cấu trúc gồm một cặp trung tử (trung tử mẹ màu cam, trung tử con màu vàng) xếp vuông góc nhau 90°, được bao quanh bởi đám mây protein gọi là chất quanh trung tử (PCM, màu tím mờ).",
+        camPos: new THREE.Vector3(0, 2.2, 8.8),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "overview"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Cấu trúc 9 cụm vi ống bộ ba (9 × 3)",
+        desc: "Nhìn dọc theo trục hình trụ của mỗi trung tử sẽ thấy công thức 9 × 3 đặc trưng: 9 cụm vi ống bộ ba (gồm ống A, B, C xếp nghiêng kiểu cánh quạt) nối với nhau tạo thành vòng tròn rỗng ở giữa. Cấu trúc này không có cặp vi ống trung tâm.",
+        camPos: new THREE.Vector3(0, 0.2, 6.2),
+        target: new THREE.Vector3(0, 0.4, 0),
+        mode: "triplet"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Trung tâm tổ chức vi ống (MTOC)",
+        desc: "Trong chất quanh trung tử (PCM) có nhiều phức hệ vòng γ-tubulin (γ-TuRC, màu xanh lá). Đây là nơi neo giữ đầu trừ (−) và khởi phát sự trùng hợp của các vi ống (xanh dương) tỏa ra khắp tế bào chất, giúp định hình bộ xương tế bào.",
+        camPos: new THREE.Vector3(3.4, 2.6, 8.2),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "mtoc"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Nhân đôi trung thể (Pha S)",
+        desc: "Trước khi tế bào bước vào nguyên phân hoặc giảm phân, ở pha S mỗi trung tử cũ tách nhẹ và làm khuôn để lắp ghép một trung tử mới vuông góc ngay cạnh nó. Kết quả tạo thành 2 trung thể hoàn chỉnh sẵn sàng di chuyển về hai cực.",
+        camPos: new THREE.Vector3(0, 2.6, 9.8),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "duplicate"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Hình thành thoi vô sắc trong phân bào",
+        desc: "Ở kỳ đầu phân bào, hai trung thể di chuyển về hai cực đối diện của tế bào. Từ mỗi trung thể phóng ra các sợi thoi vô sắc (đỏ hồng) bám vào tâm động của nhiễm sắc thể, đảm bảo kéo và chia đều vật chất di truyền về hai tế bào con.",
+        camPos: new THREE.Vector3(0, 1.8, 11.2),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "spindle"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 22;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xffedd5, 0.78));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(8, 12, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0xfb923c, 1.4, 25);
+    rimLight.position.set(-7, 4, -7);
+    scene.add(rimLight);
+
+    // --- HÀM TẠO 1 TRUNG TỬ (9 CỤM VI ỐNG BỘ BA) ---
+    function createCentriole(colorHex, length = 2.0) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex === 0xfb923c ? 0x431407 : 0x422006,
+        roughness: 0.3,
+        metalness: 0.15
+      });
+      const tubeGeo = new THREE.CylinderGeometry(0.085, 0.085, length, 10);
+      const ringRadius = 0.62;
+
+      for (let i = 0; i < 9; i++) {
+        const angle = (i / 9) * Math.PI * 2;
+        const triplet = new THREE.Group();
+
+        // 3 ống A, B, C xếp liền nhau tạo góc nghiêng kiểu cánh quạt
+        for (let j = 0; j < 3; j++) {
+          const tube = new THREE.Mesh(tubeGeo, mat);
+          tube.position.set((j - 1) * 0.135, 0, 0);
+          triplet.add(tube);
+        }
+
+        triplet.position.set(Math.cos(angle) * ringRadius, 0, Math.sin(angle) * ringRadius);
+        // Xoay nhẹ tạo hình cánh quạt đặc trưng của trung tử
+        triplet.rotation.y = -angle + Math.PI / 2 + 0.52;
+        group.add(triplet);
+      }
+
+      // Lõi liên kết trung tâm mờ
+      const core = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, length * 0.92, 12),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.16, wireframe: true })
+      );
+      group.add(core);
+
+      return group;
+    }
+
+    // --- HÀM TẠO 1 TRUNG THỂ HOÀN CHỈNH (2 TRUNG TỬ VUÔNG GÓC + PCM) ---
+    function createCentrosome() {
+      const cs = new THREE.Group();
+
+      const mother = createCentriole(0xfb923c, 2.0);
+      mother.rotation.x = Math.PI / 2; // Để nhìn thẳng vào mặt cắt 9x3 từ trục Z
+      mother.position.set(0, 0.4, 0);
+      cs.add(mother);
+
+      const daughter = createCentriole(0xfacc15, 1.85);
+      daughter.rotation.z = Math.PI / 2; // Vuông góc 90 độ với trung tử mẹ
+      daughter.position.set(0, -0.75, 0.35);
+      cs.add(daughter);
+
+      // Chất quanh trung tử (PCM) mờ
+      const pcm = new THREE.Mesh(
+        new THREE.SphereGeometry(1.95, 28, 24),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xa78bfa,
+          transparent: true,
+          opacity: 0.18,
+          roughness: 0.4,
+          depthWrite: false
+        })
+      );
+      cs.add(pcm);
+
+      return cs;
+    }
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    const centrosomeA = createCentrosome();
+    rootGroup.add(centrosomeA);
+
+    const centrosomeB = createCentrosome();
+    centrosomeB.visible = false;
+    rootGroup.add(centrosomeB);
+
+    // --- VÒNG γ-TuRC & VI ỐNG TỎA TIA (BƯỚC 3) ---
+    const mtocGroup = new THREE.Group();
+    const ringGeo = new THREE.TorusGeometry(0.16, 0.04, 8, 16);
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16 });
+    const mtMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, roughness: 0.3 });
+
+    const mtDirs = [];
+    for (let i = 0; i < 16; i++) {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / 16);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const dir = new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta),
+        Math.cos(phi),
+        Math.sin(phi) * Math.sin(theta)
+      ).normalize();
+      mtDirs.push(dir);
+
+      const gRing = new THREE.Mesh(ringGeo, ringMat);
+      gRing.position.copy(dir.clone().multiplyScalar(1.55));
+      gRing.lookAt(dir.clone().multiplyScalar(3));
+      mtocGroup.add(gRing);
+
+      const len = 2.8;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len, 8), mtMat);
+      tube.position.copy(dir.clone().multiplyScalar(1.55 + len / 2));
+      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      mtocGroup.add(tube);
+    }
+    centrosomeA.add(mtocGroup);
+
+    // --- SỢI THOI VÔ SẮC (BƯỚC 5) ---
+    const spindleGroup = new THREE.Group();
+    const spindleMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x4c0519, roughness: 0.35 });
+    for (let i = -3; i <= 3; i++) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.0, 0, 0),
+        new THREE.Vector3(0, i * 0.55, Math.sin(i) * 0.7),
+        new THREE.Vector3(4.0, 0, 0)
+      ]);
+      const fiber = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.045, 8, false), spindleMat);
+      spindleGroup.add(fiber);
+    }
+    spindleGroup.visible = false;
+    rootGroup.add(spindleGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      mtocGroup.visible = (st.mode === 'mtoc' || st.mode === 'overview');
+      centrosomeB.visible = (st.mode === 'duplicate' || st.mode === 'spindle');
+      spindleGroup.visible = (st.mode === 'spindle');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        if (mode !== 'triplet') {
+          rootGroup.rotation.y += delta * 0.14 * speed;
+        }
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Nội suy vị trí hai trung thể ở giai đoạn nhân đôi và phân bào
+      const targetAx = mode === 'spindle' ? -4.0 : (mode === 'duplicate' ? -1.8 : 0);
+      const targetBx = mode === 'spindle' ? 4.0 : (mode === 'duplicate' ? 1.8 : 0);
+      centrosomeA.position.x = THREE.MathUtils.lerp(centrosomeA.position.x, targetAx, 0.05);
+      centrosomeB.position.x = THREE.MathUtils.lerp(centrosomeB.position.x, targetBx, 0.05);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
