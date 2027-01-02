@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc Hiển Vi Của Lục Lạp</title>
+  <style>
+    :root {
+      --bg-panel: rgba(12, 24, 22, 0.78);
+      --border-panel: rgba(74, 222, 128, 0.28);
+      --accent: #4ade80;
+      --accent-hover: #22c55e;
+      --text-main: #f0fdf4;
+      --text-muted: #a7f3d0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0d2b24 0%, #05110e 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+      letter-spacing: 0.2px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #d1fae5;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng chú thích sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 330px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #052e16;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #d1fae5;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(167, 243, 208, 0.18);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #bbf7d0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(74, 222, 128, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #052e16;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(167, 243, 208, 0.2);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Cấu Trúc Hiển Vi Của Lục Lạp</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan bào quan Lục lạp</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#22c55e;"></span>Màng ngoài</div>
+      <div class="legend-item"><span class="dot" style="background:#86efac;"></span>Màng trong</div>
+      <div class="legend-item"><span class="dot" style="background:#15803d;"></span>Grana (Thylakoid)</div>
+      <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span>Hạt tinh bột</div>
+      <div class="legend-item"><span class="dot" style="background:#fb7185;"></span>ADN vòng (cpDNA)</div>
+      <div class="legend-item"><span class="dot" style="background:#e879f9;"></span>Ribosome 70S</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Tổng quan bào quan Lục lạp",
+        desc: "Lục lạp (Chloroplast) có hình bầu dục dẹt, dài khoảng 4–6 µm, nằm trong tế bào chất của thực vật và tảo. Mô hình đã cắt mở 1/2 mặt trên để quan sát rõ toàn bộ cấu trúc hiển vi và siêu hiển vi bên trong.",
+        camPos: new THREE.Vector3(0, 6.2, 10.5),
+        target: new THREE.Vector3(0, 0, 0),
+        highlight: "all"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Hệ thống màng kép & khoang gian màng",
+        desc: "Lục lạp được bao bọc bởi 2 lớp màng trơn nhẵn không gấp nếp: màng ngoài thấm tự do với các phân tử nhỏ, màng trong có tính thấm chọn lọc chứa các protein vận chuyển. Giữa hai lớp là khoang gian màng.",
+        camPos: new THREE.Vector3(-6.8, 3.8, 6.8),
+        target: new THREE.Vector3(-1.5, 0, 0),
+        highlight: "membrane"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Hệ thống Grana, Thylakoid & Lamella",
+        desc: "Bên trong là các túi dẹt Thylakoid xếp chồng lên nhau tạo thành các hạt Grana. Các Grana nối với nhau bằng tấm màng Lamella gian hạt. Màng Thylakoid chứa diệp lục (chlorophyll) và phức hệ enzyme thực hiện pha sáng quang hợp.",
+        camPos: new THREE.Vector3(2.8, 4.5, 5.2),
+        target: new THREE.Vector3(0.2, 0.3, 0),
+        highlight: "grana"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Chất nền Stroma & bộ máy di truyền riêng",
+        desc: "Stroma là dịch lỏng đậm đặc bao quanh Grana, chứa enzyme thực hiện chu trình Calvin (pha tối), hạt tinh bột dự trữ, giọt lipid, các phân tử ADN vòng kép (cpDNA) và ribosome 70S giúp lục lạp tự tổng hợp một số protein riêng.",
+        camPos: new THREE.Vector3(0, 4.2, -6.5),
+        target: new THREE.Vector3(0, 0.2, -0.2),
+        highlight: "stroma"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Dòng năng lượng & Quang hợp",
+        desc: "Ánh sáng chiếu vào màng Thylakoid kích thích phân ly nước, giải phóng O₂ và tổng hợp ATP, NADPH (các hạt sáng xanh vàng). Các phân tử năng lượng này đi ra chất nền Stroma để chuyển hóa CO₂ thành đường glucozơ và tích lũy thành tinh bột.",
+        camPos: new THREE.Vector3(5.8, 5.0, 8.2),
+        target: new THREE.Vector3(0, 0.3, 0),
+        highlight: "photosynthesis"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 20;
+
+    // --- ÁNH SÁNG ---
+    const ambientLight = new THREE.AmbientLight(0xd1fae5, 0.75);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    dirLight.position.set(8, 12, 8);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.PointLight(0x4ade80, 1.2, 25);
+    rimLight.position.set(-7, 4, -6);
+    scene.add(rimLight);
+
+    const chloroplastGroup = new THREE.Group();
+    scene.add(chloroplastGroup);
+
+    // --- 1. MÀNG NGOÀI & MÀNG TRONG (CẮT NỬA ĐỂ LỘ CẤU TRÚC) ---
+    // Vỏ nửa dưới: dùng SphereGeometry với phiLength=Math.PI hoặc thetaLength
+    const outerGeo = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52);
+    const outerMat = new THREE.MeshPhysicalMaterial({
+      color: 0x16a34a,
+      roughness: 0.35,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide
+    });
+    const outerMembrane = new THREE.Mesh(outerGeo, outerMat);
+    outerMembrane.scale.set(4.5, 2.2, 2.6);
+    chloroplastGroup.add(outerMembrane);
+
+    const innerGeo = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52);
+    const innerMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4ade80,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide
+    });
+    const innerMembrane = new THREE.Mesh(innerGeo, innerMat);
+    innerMembrane.scale.set(4.2, 1.98, 2.38);
+    chloroplastGroup.add(innerMembrane);
+
+    // Viền mặt cắt giữa màng ngoài và màng trong
+    const stromaSurfaceGeo = new THREE.CircleGeometry(1, 48);
+    const stromaSurfaceMat = new THREE.MeshStandardMaterial({
+      color: 0x064e3b,
+      roughness: 0.6,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide
+    });
+    const stromaBase = new THREE.Mesh(stromaSurfaceGeo, stromaSurfaceMat);
+    stromaBase.rotation.x = -Math.PI / 2;
+    stromaBase.scale.set(4.15, 2.35, 1);
+    stromaBase.position.y = 0.08;
+    chloroplastGroup.add(stromaBase);
+
+    // --- 2. HỆ THỐNG GRANA (XẾP TỪ CÁC TÚI THYLAKOID) ---
+    const granaGroup = new THREE.Group();
+    const thylakoidMat = new THREE.MeshStandardMaterial({
+      color: 0x15803d,
+      emissive: 0x052e16,
+      roughness: 0.3,
+      metalness: 0.1
+    });
+    const thylakoidGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.11, 24);
+
+    const granaCoords = [
+      { x: -2.2, z: -0.4, count: 6 },
+      { x: -0.9, z: 0.65, count: 7 },
+      { x: 0.25, z: -0.55, count: 8 },
+      { x: 1.55, z: 0.5, count: 6 },
+      { x: 2.55, z: -0.35, count: 5 },
+      { x: -0.1, z: 0.9, count: 4 }
+    ];
+
+    granaCoords.forEach((g) => {
+      const stack = new THREE.Group();
+      for (let i = 0; i < g.count; i++) {
+        const disc = new THREE.Mesh(thylakoidGeo, thylakoidMat);
+        disc.position.y = 0.18 + i * 0.145;
+        stack.add(disc);
+      }
+      stack.position.set(g.x, 0, g.z);
+      granaGroup.add(stack);
+    });
+    chloroplastGroup.add(granaGroup);
+
+    // --- 3. LAMELLA GIAN HẠT (CẦU NỐI GIỮA CÁC GRANA) ---
+    const lamellaMat = new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      roughness: 0.45,
+      transparent: true,
+      opacity: 0.9
+    });
+    const lamellaPairs = [
+      [granaCoords[0], granaCoords[1], 0.48],
+      [granaCoords[1], granaCoords[2], 0.62],
+      [granaCoords[2], granaCoords[3], 0.5],
+      [granaCoords[3], granaCoords[4], 0.42],
+      [granaCoords[0], granaCoords[2], 0.72]
+    ];
+
+    lamellaPairs.forEach(([a, b, y]) => {
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const dist = Math.hypot(dx, dz);
+      const geo = new THREE.BoxGeometry(dist, 0.05, 0.18);
+      const bridge = new THREE.Mesh(geo, lamellaMat);
+      bridge.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2);
+      bridge.rotation.y = -Math.atan2(dz, dx);
+      granaGroup.add(bridge);
+    });
+
+    // --- 4. CẤU TRÚC TRONG STROMA (TINH BỘT, LIPID, cpDNA, RIBOSOME) ---
+    const stromaDetails = new THREE.Group();
+
+    // Hạt tinh bột (màu vàng hổ phách)
+    const starchMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 });
+    const starchGeo = new THREE.SphereGeometry(0.28, 16, 16);
+    const starchPos = [[-1.6, 0.25, 0.95], [1.1, 0.25, -1.1], [2.1, 0.25, 0.9]];
+    starchPos.forEach(([x, y, z]) => {
+      const s = new THREE.Mesh(starchGeo, starchMat);
+      s.scale.set(1.2, 0.7, 0.9);
+      s.position.set(x, y, z);
+      stromaDetails.add(s);
+    });
+
+    // Phân tử ADN vòng (cpDNA)
+    const dnaMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, emissive: 0x4c0519, roughness: 0.35 });
+    const dnaGeo = new THREE.TorusGeometry(0.26, 0.035, 10, 32);
+    const dna1 = new THREE.Mesh(dnaGeo, dnaMat);
+    dna1.rotation.x = Math.PI / 2;
+    dna1.position.set(-1.3, 0.18, -1.05);
+    stromaDetails.add(dna1);
+
+    const dna2 = new THREE.Mesh(dnaGeo, dnaMat);
+    dna2.rotation.x = Math.PI / 2;
+    dna2.position.set(1.3, 0.18, 1.3);
+    stromaDetails.add(dna2);
+
+    // Ribosome 70S (dùng InstancedMesh để tối ưu hiệu năng)
+    const riboCount = 45;
+    const riboGeo = new THREE.SphereGeometry(0.055, 8, 8);
+    const riboMat = new THREE.MeshStandardMaterial({ color: 0xe879f9, roughness: 0.4 });
+    const riboMesh = new THREE.InstancedMesh(riboGeo, riboMat, riboCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < riboCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 0.85;
+      dummy.position.set(Math.cos(angle) * r * 3.8, 0.15 + Math.random() * 0.45, Math.sin(angle) * r * 2.0);
+      dummy.updateMatrix();
+      riboMesh.setMatrixAt(i, dummy.matrix);
+    }
+    stromaDetails.add(riboMesh);
+    chloroplastGroup.add(stromaDetails);
+
+    // --- 5. HẠT NĂNG LƯỢNG QUANG HỢP (ATP / NADPH / PHOTON) ---
+    const energyGroup = new THREE.Group();
+    const particleGeo = new THREE.SphereGeometry(0.07, 10, 10);
+    const particleMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    const particles = [];
+    for (let i = 0; i < 24; i++) {
+      const p = new THREE.Mesh(particleGeo, particleMat);
+      p.userData = {
+        angle: (i / 24) * Math.PI * 2,
+        speed: 0.6 + Math.random() * 0.8,
+        radius: 0.9 + Math.random() * 2.1,
+        heightOffset: 0.4 + Math.random() * 1.1
+      };
+      energyGroup.add(p);
+      particles.push(p);
+    }
+    energyGroup.visible = false;
+    chloroplastGroup.add(energyGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0; // tự động chuyển bước sau 8s nếu đang phát
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      // Làm nổi bật cấu trúc tương ứng
+      outerMat.opacity = st.highlight === "membrane" ? 1.0 : 0.78;
+      innerMat.opacity = st.highlight === "membrane" ? 0.98 : 0.72;
+      granaGroup.scale.setScalar(st.highlight === "grana" ? 1.08 : 1.0);
+      stromaDetails.visible = st.highlight !== "membrane";
+      energyGroup.visible = st.highlight === "photosynthesis";
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => {
+      applyStage(currentStage - 1);
+    });
+
+    btnNext.addEventListener('click', () => {
+      applyStage(currentStage + 1);
+    });
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    // Khởi chạy giai đoạn đầu
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      if (isPlaying) {
+        chloroplastGroup.rotation.y += delta * 0.14 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+      }
+
+      // Nội suy mượt camera tới góc nhìn của giai đoạn hiện tại
+      const targetStage = stages[currentStage];
+      if (isPlaying) {
+        camera.position.lerp(targetStage.camPos, 0.025);
+        controls.target.lerp(targetStage.target, 0.03);
+      }
+
+      // Chuyển động các hạt năng lượng ở Bước 5
+      if (energyGroup.visible) {
+        particles.forEach((p) => {
+          const d = p.userData;
+          const a = d.angle + elapsed * d.speed * speed;
+          p.position.set(
+            Math.cos(a) * d.radius,
+            d.heightOffset + Math.sin(a * 2) * 0.25,
+            Math.sin(a) * (d.radius * 0.55)
+          );
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Tự động co giãn theo kích thước cửa sổ
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
