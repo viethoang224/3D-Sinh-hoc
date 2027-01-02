@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Peroxisome</title>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 30, 34, 0.82);
+      --border-panel: rgba(45, 212, 191, 0.34);
+      --accent: #2dd4bf;
+      --accent-hover: #14b8a6;
+      --text-main: #f0fdfa;
+      --text-muted: #99f6e4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0e353d 0%, #051317 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #ccfbf1;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #042f2e;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #ccfbf1;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(153, 246, 228, 0.2);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #99f6e4;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(45, 212, 191, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(45, 212, 191, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #042f2e;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(153, 246, 228, 0.2);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Peroxisome (Thể Peroxixom)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Peroxisome</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#2dd4bf;"></span>Màng đơn lipid</div>
+      <div class="legend-item"><span class="dot" style="background:#a78bfa;"></span>Lõi tinh thể enzyme</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>Enzyme Oxidase</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Enzyme Catalase</div>
+      <div class="legend-item"><span class="dot" style="background:#fb7185;"></span>H₂O₂ (độc hại)</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>H₂O & O₂ (vô hại)</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Cấu trúc màng đơn & Lõi tinh thể (Crystalline Core)",
+        desc: "Peroxisome là bào quan hình cầu có màng đơn bao bọc, không chứa ADN riêng. Điểm nhận diện đặc trưng là lõi tinh thể đậm đặc (màu tím) ở trung tâm, nơi tập trung cao độ các enzyme oxy hóa như urate oxidase.",
+        camPos: new THREE.Vector3(0, 2.4, 9.0),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "overview"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Protein màng PEX & β-oxy hóa acid béo",
+        desc: "Các protein xuyên màng (màu trắng xanh) vận chuyển acid béo mạch rất dài và cơ chất độc vào bên trong. Tại đây, enzyme thực hiện quá trình β-oxy hóa cắt ngắn acid béo thành Acetyl-CoA để cung cấp năng lượng hoặc tổng hợp lipid màng.",
+        camPos: new THREE.Vector3(-4.4, 2.0, 6.8),
+        target: new THREE.Vector3(-0.2, 0, 0),
+        mode: "import"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Phản ứng oxy hóa tạo ra H₂O₂ (Hydrogen Peroxide)",
+        desc: "Các enzyme Oxidase (màu vàng) sử dụng oxy (O₂) để tách hydro từ nhiều cơ chất (rượu ethanol, acid amin, acid béo). Sản phẩm phụ tạo ra là H₂O₂ (các hạt đỏ hồng) — một chất oxy hóa mạnh gây độc nếu rò rỉ ra tế bào chất.",
+        camPos: new THREE.Vector3(3.8, 1.8, 6.5),
+        target: new THREE.Vector3(0.2, 0.1, 0),
+        mode: "h2o2"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Khử độc H₂O₂ nhờ enzyme Catalase",
+        desc: "Ngay khi H₂O₂ vừa hình thành, enzyme Catalase (màu xanh lá — chiếm tỷ lệ lớn trong peroxisome) lập tức xúc tác phản ứng phân giải nhanh: 2H₂O₂ → 2H₂O + O₂, giúp trung hòa độc tính ngay bên trong lòng bào quan.",
+        camPos: new THREE.Vector3(0, 1.4, 6.4),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "catalase"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Giải phóng nước (H₂O) & Oxy (O₂) vô hại",
+        desc: "Các phân tử nước và oxy an toàn (màu xanh dương) khuếch tán qua màng ra ngoài tế bào chất để tế bào tái sử dụng. Quá trình này đặc biệt mạnh ở tế bào gan và thận giúp giải độc cơ thể.",
+        camPos: new THREE.Vector3(-2.6, 3.6, 8.2),
+        target: new THREE.Vector3(0, 0.2, 0),
+        mode: "release"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 18;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xccfbf1, 0.78));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(8, 12, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0x2dd4bf, 1.5, 25);
+    rimLight.position.set(-7, 4, -7);
+    scene.add(rimLight);
+
+    const peroxiGroup = new THREE.Group();
+    scene.add(peroxiGroup);
+
+    // --- 1. MÀNG ĐƠN PEROXISOME (CẮT MỞ 1/4 PHÍA TRƯỚC) ---
+    const membraneGeo = new THREE.SphereGeometry(2.3, 48, 36, Math.PI * 0.28, Math.PI * 1.44);
+    const membraneMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0d9488,
+      emissive: 0x042f2e,
+      roughness: 0.3,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide
+    });
+    const membrane = new THREE.Mesh(membraneGeo, membraneMat);
+    membrane.rotation.y = Math.PI * 0.5;
+    peroxiGroup.add(membrane);
+
+    // --- 2. PROTEIN VẬN CHUYỂN MÀNG (PEX / TRANSPORTERS) ---
+    const pexGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.52, 16);
+    const pexMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+    const pexCoords = [
+      [-1.85, 1.0, 0.75],
+      [-2.05, -0.55, 0.6],
+      [-1.2, 1.75, -0.7],
+      [0.3, 2.2, -0.5],
+      [1.45, -1.5, -0.8]
+    ];
+    pexCoords.forEach(([x, y, z]) => {
+      const p = new THREE.Mesh(pexGeo, pexMat);
+      const pos = new THREE.Vector3(x, y, z);
+      p.position.copy(pos);
+      p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+      peroxiGroup.add(p);
+    });
+
+    // --- 3. LÕI TINH THỂ (CRYSTALLINE CORE) ---
+    const coreGroup = new THREE.Group();
+    const coreMat = new THREE.MeshPhysicalMaterial({
+      color: 0xa78bfa,
+      emissive: 0x4c1d95,
+      roughness: 0.18,
+      metalness: 0.35,
+      flatShading: true
+    });
+    const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.88, 0), coreMat);
+    coreMesh.scale.set(1.15, 0.95, 1.0);
+    coreGroup.add(coreMesh);
+    peroxiGroup.add(coreGroup);
+
+    // --- 4. ENZYME OXIDASE (VÀNG) & CATALASE (XANH LÁ) ---
+    const enzGroup = new THREE.Group();
+    const oxGeo = new THREE.IcosahedronGeometry(0.16, 0);
+    const oxMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, roughness: 0.3 });
+    const catGeo = new THREE.SphereGeometry(0.19, 14, 14);
+    const catMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16, roughness: 0.3 });
+
+    const enzymes = [];
+    for (let i = 0; i < 16; i++) {
+      const isCatalase = i % 2 === 0;
+      const m = new THREE.Mesh(isCatalase ? catGeo : oxGeo, isCatalase ? catMat : oxMat);
+      const r = 1.15 + Math.random() * 0.65;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const basePos = new THREE.Vector3(
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta)
+      );
+      m.position.copy(basePos);
+      m.userData = { basePos, phase: Math.random() * Math.PI * 2, isCatalase };
+      enzGroup.add(m);
+      enzymes.push(m);
+    }
+    peroxiGroup.add(enzGroup);
+
+    // --- 5. HẠT H₂O₂ (ĐỘC HẠI - ĐỎ HỒNG) ---
+    const h2o2Group = new THREE.Group();
+    const h2o2Geo = new THREE.SphereGeometry(0.11, 12, 12);
+    const h2o2Mat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+    const h2o2Particles = [];
+    for (let i = 0; i < 18; i++) {
+      const p = new THREE.Mesh(h2o2Geo, h2o2Mat);
+      p.userData = {
+        angle: (i / 18) * Math.PI * 2,
+        phase: Math.random() * Math.PI * 2,
+        yOff: (Math.random() - 0.5) * 1.4
+      };
+      h2o2Group.add(p);
+      h2o2Particles.push(p);
+    }
+    peroxiGroup.add(h2o2Group);
+
+    // --- 6. HẠT NƯỚC (H₂O) & OXY (O₂) VÔ HẠI THOÁT RA NGOÀI ---
+    const safeGroup = new THREE.Group();
+    const safeGeo = new THREE.SphereGeometry(0.11, 12, 12);
+    const safeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, roughness: 0.2 });
+    const safeParticles = [];
+    for (let i = 0; i < 18; i++) {
+      const s = new THREE.Mesh(safeGeo, safeMat);
+      const dir = new THREE.Vector3(
+        Math.random() - 0.5,
+        Math.random() - 0.5,
+        Math.random() - 0.5
+      ).normalize();
+      s.userData = { dir, phase: i / 18 };
+      safeGroup.add(s);
+      safeParticles.push(s);
+    }
+    peroxiGroup.add(safeGroup);
+
+    // --- 7. CHUỖI ACID BÉO / CƠ CHẤT ĐI VÀO (BƯỚC 2) ---
+    const substrateGroup = new THREE.Group();
+    const subGeo = new THREE.TorusKnotGeometry(0.18, 0.055, 24, 6);
+    const subMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.4 });
+    const substrates = [];
+    for (let i = 0; i < 6; i++) {
+      const sub = new THREE.Mesh(subGeo, subMat);
+      sub.userData = { phase: i / 6, angle: (i / 6) * Math.PI * 2, yOff: (i - 2.5) * 0.4 };
+      substrateGroup.add(sub);
+      substrates.push(sub);
+    }
+    peroxiGroup.add(substrateGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      substrateGroup.visible = (st.mode === 'import');
+      h2o2Group.visible = (st.mode === 'h2o2' || st.mode === 'catalase');
+      safeGroup.visible = (st.mode === 'catalase' || st.mode === 'release');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        peroxiGroup.rotation.y += delta * 0.14 * speed;
+        coreGroup.rotation.y -= delta * 0.25 * speed;
+        coreGroup.rotation.x += delta * 0.1 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Dao động và phóng to enzyme tùy theo giai đoạn hoạt động
+      enzymes.forEach((e) => {
+        const d = e.userData;
+        const speedMul = (mode === 'catalase' && d.isCatalase) || (mode === 'h2o2' && !d.isCatalase) ? 2.6 : 0.9;
+        const targetScale = (mode === 'catalase' && d.isCatalase) || (mode === 'h2o2' && !d.isCatalase) ? 1.4 : 1.0;
+        e.position.x = d.basePos.x + Math.sin(elapsed * speedMul * speed + d.phase) * 0.1;
+        e.position.y = d.basePos.y + Math.cos(elapsed * speedMul * speed + d.phase) * 0.1;
+        e.scale.setScalar(THREE.MathUtils.lerp(e.scale.x, targetScale, 0.08));
+      });
+
+      // Cơ chất / acid béo đi qua màng vào trong
+      if (substrateGroup.visible) {
+        substrates.forEach((sub) => {
+          const d = sub.userData;
+          const t = (elapsed * 0.35 * speed + d.phase) % 1;
+          const r = 3.2 - t * 2.0;
+          sub.position.set(Math.cos(d.angle) * r, d.yOff, Math.sin(d.angle) * r);
+          sub.rotation.x += delta * 1.5;
+          sub.rotation.y += delta * 1.2;
+        });
+      }
+
+      // H₂O₂ xoay quanh lõi tinh thể
+      if (h2o2Group.visible) {
+        h2o2Particles.forEach((p) => {
+          const d = p.userData;
+          const a = d.angle + elapsed * 1.1 * speed;
+          const r = 1.15 + Math.sin(elapsed * 2 + d.phase) * 0.3;
+          p.position.set(Math.cos(a) * r, d.yOff + Math.cos(a * 2) * 0.15, Math.sin(a) * r);
+        });
+      }
+
+      // H₂O và O₂ vô hại thoát ra ngoài tế bào chất
+      if (safeGroup.visible) {
+        safeParticles.forEach((s) => {
+          const d = s.userData;
+          const t = (elapsed * 0.42 * speed + d.phase) % 1;
+          const dist = mode === 'release' ? (0.7 + t * 3.1) : (0.9 + t * 1.1);
+          s.position.copy(d.dir.clone().multiplyScalar(dist));
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
