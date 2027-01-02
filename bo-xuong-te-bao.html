@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Bộ Xương Tế Bào & Vi Sợi (Actin)</title>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 24, 34, 0.82);
+      --border-panel: rgba(56, 189, 248, 0.34);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text-main: #f0f9ff;
+      --text-muted: #bae6fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0e2438 0%, #050c14 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 345px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #e0f2fe;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 345px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #082f49;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #e0f2fe;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(186, 230, 253, 0.22);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #bae6fd;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(186, 230, 253, 0.22);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Bộ Xương Tế Bào & Vi Sợi (Actin)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan Bộ xương tế bào</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#f43f5e;"></span>Vi sợi (Actin ~7 nm)</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Vi ống (~25 nm)</div>
+      <div class="legend-item"><span class="dot" style="background:#a78bfa;"></span>Sợi trung gian (~10 nm)</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>G-actin tự do (ATP)</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Protein Myosin</div>
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Đầu (+) trùng hợp</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Tổng quan 3 hệ thống Bộ xương tế bào",
+        desc: "Bộ xương tế bào là mạng lưới sợi protein đan xen trong tế bào chất giúp nâng đỡ hình dạng, neo giữ bào quan và vận động tế bào. Gồm 3 loại chính: Vi sợi actin (đỏ hồng, đường kính ~7 nm), Sợi trung gian (tím, ~10 nm) và Vi ống (xanh dương, ~25 nm).",
+        camPos: new THREE.Vector3(0, 2.2, 10.5),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "network"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Cấu trúc xoắn kép phân cực của Vi sợi (F-actin)",
+        desc: "Vi sợi được cấu tạo từ hai chuỗi xoắn kép của các tiểu đơn vị protein hình cầu gọi là G-actin (màu đỏ hồng) kết hợp thành sợi F-actin. Sợi có tính phân cực rõ rệt với đầu cộng (+) lắp ghép nhanh và đầu trừ (−) tách rời nhanh.",
+        camPos: new THREE.Vector3(0, 0.8, 7.6),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "actin_detail"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Lắp ráp động: Trùng hợp & Giải trùng hợp",
+        desc: "Các phân tử G-actin gắn ATP (màu vàng) liên tục được bổ sung vào đầu (+) làm sợi dài ra, trong khi các đơn vị gắn ADP tách khỏi đầu (−). Cơ chế 'băng chuyền' (treadmilling) giúp tế bào linh hoạt thay đổi hình dạng rất nhanh.",
+        camPos: new THREE.Vector3(2.8, 1.4, 7.2),
+        target: new THREE.Vector3(0.5, 0, 0),
+        mode: "polymerize"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Tương tác Actin – Myosin tạo lực co rút",
+        desc: "Các đầu protein vận động Myosin (màu xanh lá) tiêu tốn ATP để bám và trượt dọc theo vi sợi actin. Cơ chế trượt này là nền tảng của sự co cơ ở động vật, chuyển động dòng tế bào chất ở thực vật và hình thành vòng thắt phân chia tế bào.",
+        camPos: new THREE.Vector3(-1.2, 1.6, 7.0),
+        target: new THREE.Vector3(0, -0.2, 0),
+        mode: "myosin"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Nâng đỡ màng & Vận động tế bào",
+        desc: "Ngay dưới màng sinh chất, các vi sợi actin đan thành mạng lưới vỏ (cortex) dày đặc giúp duy trì hình dạng tế bào, đẩy màng vươn ra tạo chân giả (vận động amip của bạch cầu) và cố định các vi nhung mao ở ruột non.",
+        camPos: new THREE.Vector3(-3.5, 3.2, 9.2),
+        target: new THREE.Vector3(0, 0, 0),
+        mode: "network"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 20;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xe0f2fe, 0.78));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(8, 12, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.4, 25);
+    rimLight.position.set(-7, 4, -7);
+    scene.add(rimLight);
+
+    // --- NHÓM 1: MẠNG LƯỚI BỘ XƯƠNG TẾ BÀO (BƯỚC 1 & 5) ---
+    const networkGroup = new THREE.Group();
+    scene.add(networkGroup);
+
+    // Vỏ tế bào mờ
+    const cellShell = new THREE.Mesh(
+      new THREE.SphereGeometry(3.4, 36, 28),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.12,
+        roughness: 0.2,
+        side: THREE.DoubleSide
+      })
+    );
+    networkGroup.add(cellShell);
+
+    // Vi ống (Microtubules - xanh dương, ống dày thẳng/hơi cong)
+    const mtMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, roughness: 0.3 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.cos(a) * 1.5, Math.sin(a * 2) * 0.6, Math.sin(a) * 1.5),
+        new THREE.Vector3(Math.cos(a) * 3.1, Math.sin(a * 2) * 1.1, Math.sin(a) * 3.1)
+      ]);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.11, 10, false), mtMat);
+      networkGroup.add(tube);
+    }
+
+    // Sợi trung gian (Intermediate filaments - tím, dạng dây thừng đan chéo)
+    const ifMat = new THREE.MeshStandardMaterial({ color: 0xa78bfa, emissive: 0x3b0764, roughness: 0.4 });
+    for (let i = 0; i < 8; i++) {
+      const a1 = (i / 8) * Math.PI * 2;
+      const a2 = a1 + Math.PI * 0.65;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(a1) * 2.9, Math.sin(i) * 1.5, Math.sin(a1) * 2.9),
+        new THREE.Vector3(Math.cos((a1 + a2) / 2) * 1.2, Math.cos(i * 1.3) * 1.2, Math.sin((a1 + a2) / 2) * 1.2),
+        new THREE.Vector3(Math.cos(a2) * 2.9, -Math.sin(i) * 1.4, Math.sin(a2) * 2.9)
+      ]);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.06, 8, false), ifMat);
+      networkGroup.add(tube);
+    }
+
+    // Vi sợi vỏ (Cortical microfilaments - đỏ hồng, sát mặt trong màng)
+    const mfMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x4c0519, roughness: 0.35 });
+    for (let i = 0; i < 12; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.18, 0.035, 8, 48), mfMat);
+      ring.rotation.x = Math.random() * Math.PI;
+      ring.rotation.y = Math.random() * Math.PI;
+      networkGroup.add(ring);
+    }
+
+    // --- NHÓM 2: CẬN CẢNH VI SỢI ACTIN XOẮN KÉP & MYOSIN (BƯỚC 2, 3, 4) ---
+    const detailGroup = new THREE.Group();
+    scene.add(detailGroup);
+
+    const gActinGeo = new THREE.SphereGeometry(0.28, 18, 16);
+    const strand1Mat = new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, emissive: 0x4c0519, roughness: 0.28 });
+    const strand2Mat = new THREE.MeshPhysicalMaterial({ color: 0xfb7185, emissive: 0x4c0519, roughness: 0.28 });
+
+    const strandCount = 24;
+    for (let i = 0; i < strandCount; i++) {
+      const t = i - strandCount / 2;
+      const x = t * 0.34;
+      const angle = i * 0.52;
+
+      const s1 = new THREE.Mesh(gActinGeo, strand1Mat);
+      s1.position.set(x, Math.sin(angle) * 0.26, Math.cos(angle) * 0.26);
+      detailGroup.add(s1);
+
+      const s2 = new THREE.Mesh(gActinGeo, strand2Mat);
+      s2.position.set(x, Math.sin(angle + Math.PI) * 0.26, Math.cos(angle + Math.PI) * 0.26);
+      detailGroup.add(s2);
+    }
+
+    // Đánh dấu đầu (+) trùng hợp ở bên phải
+    const plusMarker = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.05, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfb923c })
+    );
+    plusMarker.rotation.y = Math.PI / 2;
+    plusMarker.position.set(4.15, 0, 0);
+    detailGroup.add(plusMarker);
+
+    // Các đơn vị G-actin tự do (gắn ATP, màu vàng) tiến vào đầu (+)
+    const freeActinGroup = new THREE.Group();
+    const freeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, roughness: 0.25 });
+    const freeActins = [];
+    for (let i = 0; i < 6; i++) {
+      const f = new THREE.Mesh(gActinGeo, freeMat);
+      f.userData = { phase: i / 6, yOff: (i - 2.5) * 0.45, zOff: Math.sin(i * 1.6) * 0.6 };
+      freeActinGroup.add(f);
+      freeActins.push(f);
+    }
+    detailGroup.add(freeActinGroup);
+
+    // Các đầu protein vận động Myosin (xanh lá) bám trượt phía dưới
+    const myosinGroup = new THREE.Group();
+    const myoMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16, roughness: 0.3 });
+    const myoHeads = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Group();
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 10), myoMat);
+      stalk.position.y = -0.7;
+      stalk.rotation.z = -0.35;
+      m.add(stalk);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), myoMat);
+      head.scale.set(1.2, 0.85, 0.9);
+      head.position.set(0.2, -0.35, 0);
+      m.add(head);
+
+      m.userData = { baseX: -2.4 + i * 1.55, phase: i * 0.8 };
+      m.position.set(m.userData.baseX, -0.25, 0.1);
+      myosinGroup.add(m);
+      myoHeads.push(m);
+    }
+    detailGroup.add(myosinGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      const isNet = st.mode === 'network';
+      networkGroup.visible = isNet;
+      detailGroup.visible = !isNet;
+      freeActinGroup.visible = (st.mode === 'polymerize');
+      myosinGroup.visible = (st.mode === 'myosin');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        if (networkGroup.visible) networkGroup.rotation.y += delta * 0.16 * speed;
+        if (detailGroup.visible) detailGroup.rotation.x += delta * 0.1 * speed;
+
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Chuyển động lắp ghép G-actin vào đầu (+)
+      if (freeActinGroup.visible) {
+        freeActins.forEach((f) => {
+          const d = f.userData;
+          const t = (elapsed * 0.42 * speed + d.phase) % 1;
+          f.position.set(6.4 - t * 2.2, d.yOff * (1 - t), d.zOff * (1 - t));
+        });
+      }
+
+      // Chuyển động gật đầu trượt của Myosin trên vi sợi actin
+      if (myosinGroup.visible) {
+        myoHeads.forEach((m) => {
+          const d = m.userData;
+          const cycle = elapsed * 2.2 * speed + d.phase;
+          m.rotation.z = Math.sin(cycle) * 0.28;
+          m.position.y = -0.25 + Math.max(0, Math.cos(cycle)) * 0.16;
+          m.position.x = d.baseX + Math.sin(cycle) * 0.18;
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
