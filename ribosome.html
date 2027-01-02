@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Ribosome</title>
+  <style>
+    :root {
+      --bg-panel: rgba(24, 18, 38, 0.8);
+      --border-panel: rgba(192, 132, 252, 0.32);
+      --accent: #c084fc;
+      --accent-hover: #a855f7;
+      --text-main: #faf5ff;
+      --text-muted: #e9d5ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #25153a 0%, #090612 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #f3e8ff;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #2e1065;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #f3e8ff;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(233, 213, 255, 0.2);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #e9d5ff;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(192, 132, 252, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(192, 132, 252, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #2e1065;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(233, 213, 255, 0.2);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Cấu Trúc & Chức Năng Ribosome</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Ribosome</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#a855f7;"></span>Tiểu đơn vị lớn</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Tiểu đơn vị nhỏ</div>
+      <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span>Sợi mARN</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Phân tử tARN</div>
+      <div class="legend-item"><span class="dot" style="background:#fb7185;"></span>Acid amin / Protein</div>
+      <div class="legend-item"><span class="dot" style="background:#fde047;"></span>Vị trí A – P – E</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Cấu trúc hai tiểu đơn vị của Ribosome",
+        desc: "Ribosome là bào quan không có màng bao bọc, cấu tạo từ rARN và protein, gồm 2 phần tách rời khi chưa dịch mã: Tiểu đơn vị lớn (màu tím) và Tiểu đơn vị nhỏ (xanh dương). Ở sinh vật nhân thực là ribosome 80S (60S + 40S), ở nhân sơ là 70S (50S + 30S).",
+        camPos: new THREE.Vector3(0, 2.2, 10.5),
+        target: new THREE.Vector3(0, 0.2, 0),
+        mode: "overview"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Giai đoạn khởi đầu: Kẹp sợi mARN",
+        desc: "Tiểu đơn vị nhỏ nhận diện bộ ba mở đầu (AUG) trên sợi mARN (màu vàng cam), sau đó tARN mang acid amin mở đầu đi vào vị trí P. Cuối cùng tiểu đơn vị lớn khớp lại tạo thành phức hệ dịch mã hoàn chỉnh với 3 khoang: E (thoát), P (giữ chuỗi) và A (nhận tARN mới).",
+        camPos: new THREE.Vector3(3.2, 1.5, 8.2),
+        target: new THREE.Vector3(0, 0.1, 0),
+        mode: "init"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Kéo dài: tARN khớp mã tại vị trí A",
+        desc: "Một phân tử tARN mới (màu xanh lá) mang acid amin tương ứng tiến vào vị trí A. Bộ ba đối mã (anticodon) trên tARN bắt cặp bổ sung với bộ ba mã sao (codon) trên mARN (A–U, G–X).",
+        camPos: new THREE.Vector3(4.5, 1.2, 7.2),
+        target: new THREE.Vector3(0.8, 0.2, 0),
+        mode: "bindA"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Hình thành liên kết peptide & dịch chuyển",
+        desc: "Ribosome xúc tác hình thành liên kết peptide giữa acid amin ở vị trí P và vị trí A. Sau đó, toàn bộ ribosome dịch chuyển 1 codon dọc theo mARN (chiều 5' → 3'): tARN không mang acid amin chuyển sang vị trí E rồi rời đi, chuỗi polypeptide dài thêm 1 đơn phân.",
+        camPos: new THREE.Vector3(-1.5, 3.0, 8.4),
+        target: new THREE.Vector3(0, 0.6, 0),
+        mode: "elongate"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Giải phóng chuỗi polypeptide (Protein)",
+        desc: "Khi gặp bộ ba kết thúc (UAA, UAG hoặc UGA) trên mARN, yếu tố giải phóng cắt đứt chuỗi polypeptide hoàn chỉnh ra khỏi đường hầm thoát của tiểu đơn vị lớn. Hai tiểu đơn vị tách rời nhau để sẵn sàng cho chu trình dịch mã tiếp theo.",
+        camPos: new THREE.Vector3(-3.8, 3.8, 9.2),
+        target: new THREE.Vector3(-0.3, 1.2, 0),
+        mode: "terminate"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 20;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xf3e8ff, 0.8));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLight.position.set(8, 12, 10);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.PointLight(0xc084fc, 1.5, 25);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(rimLight);
+
+    const riboGroup = new THREE.Group();
+    scene.add(riboGroup);
+
+    // --- 1. TIỂU ĐƠN VỊ LỚN (60S/50S) ---
+    const largeSubunit = new THREE.Group();
+    const largeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9333ea,
+      emissive: 0x3b0764,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.72
+    });
+    const largeMain = new THREE.Mesh(new THREE.SphereGeometry(2.35, 36, 28), largeMat);
+    largeMain.scale.set(1.22, 0.86, 0.95);
+    largeSubunit.add(largeMain);
+
+    // Gờ bên đặc trưng của tiểu đơn vị lớn
+    const ridge1 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 20), largeMat);
+    ridge1.position.set(-1.95, 0.55, 0.2);
+    largeSubunit.add(ridge1);
+
+    const ridge2 = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 20), largeMat);
+    ridge2.position.set(1.9, 0.45, 0.15);
+    largeSubunit.add(ridge2);
+
+    largeSubunit.position.set(0, 1.25, 0);
+    riboGroup.add(largeSubunit);
+
+    // --- 2. TIỂU ĐƠN VỊ NHỎ (40S/30S) ---
+    const smallSubunit = new THREE.Group();
+    const smallMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0284c7,
+      emissive: 0x082f49,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.82
+    });
+    const smallMain = new THREE.Mesh(new THREE.SphereGeometry(1.75, 36, 28), smallMat);
+    smallMain.scale.set(1.42, 0.65, 0.88);
+    smallSubunit.add(smallMain);
+
+    smallSubunit.position.set(0, -1.1, 0);
+    riboGroup.add(smallSubunit);
+
+    // --- 3. SỢI mARN (CHẠY NGANG KHE GIỮA HAI TIỂU ĐƠN VỊ) ---
+    const mrnaGroup = new THREE.Group();
+    const mrnaMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, roughness: 0.35 });
+    const mrnaLine = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 10.5, 16), mrnaMat);
+    mrnaLine.rotation.z = Math.PI / 2;
+    mrnaGroup.add(mrnaLine);
+
+    // Các nucleotide (vạch mã sao codon) dọc theo mARN
+    const ntGeo = new THREE.BoxGeometry(0.12, 0.32, 0.12);
+    const ntColors = [0xfef08a, 0x38bdf8, 0xfb7185, 0x4ade80];
+    for (let i = -14; i <= 14; i++) {
+      const ntMat = new THREE.MeshStandardMaterial({ color: ntColors[Math.abs(i) % 4] });
+      const nt = new THREE.Mesh(ntGeo, ntMat);
+      nt.position.set(i * 0.34, 0.16, 0);
+      mrnaGroup.add(nt);
+    }
+    mrnaGroup.position.set(0, -0.22, 0.45);
+    riboGroup.add(mrnaGroup);
+
+    // --- 4. ĐÁNH DẤU 3 VỊ TRÍ HOẠT ĐỘNG E - P - A ---
+    const siteMat = new THREE.MeshBasicMaterial({ color: 0xfde047, wireframe: true, transparent: true, opacity: 0.38 });
+    const siteGeo = new THREE.BoxGeometry(0.85, 1.5, 0.7);
+    const siteE = new THREE.Mesh(siteGeo, siteMat);
+    siteE.position.set(-1.15, 0.55, 0.45);
+    const siteP = new THREE.Mesh(siteGeo, siteMat);
+    siteP.position.set(0, 0.55, 0.45);
+    const siteA = new THREE.Mesh(siteGeo, siteMat);
+    siteA.position.set(1.15, 0.55, 0.45);
+    riboGroup.add(siteE, siteP, siteA);
+
+    // --- 5. PHÂN TỬ tARN MANG ACID AMIN ---
+    function createTRNA(colorHex, aaColorHex) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35 });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.15, 16), bodyMat);
+      g.add(stem);
+
+      const loopLeft = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), bodyMat);
+      loopLeft.position.set(-0.26, 0.05, 0);
+      g.add(loopLeft);
+
+      const loopRight = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), bodyMat);
+      loopRight.position.set(0.26, 0.05, 0);
+      g.add(loopRight);
+
+      // Đầu gắn acid amin phía trên
+      const aa = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 16, 16),
+        new THREE.MeshStandardMaterial({ color: aaColorHex, emissive: 0x4c0519, roughness: 0.25 })
+      );
+      aa.position.set(0, 0.78, 0);
+      g.add(aa);
+
+      return g;
+    }
+
+    const tRNA_P = createTRNA(0x22c55e, 0xfb7185);
+    tRNA_P.position.set(0, 0.48, 0.45);
+    riboGroup.add(tRNA_P);
+
+    const tRNA_A = createTRNA(0x4ade80, 0xf43f5e);
+    tRNA_A.position.set(1.15, 0.48, 0.45);
+    riboGroup.add(tRNA_A);
+
+    const tRNA_E = createTRNA(0x16a34a, 0xfb7185);
+    tRNA_E.children[3].visible = false; // tARN ở vị trí E đã nhường acid amin
+    tRNA_E.position.set(-1.15, 0.48, 0.45);
+    riboGroup.add(tRNA_E);
+
+    // --- 6. CHUỖI POLYPEPTIDE (PROTEIN ĐANG TỔNG HỢP) ---
+    const chainGroup = new THREE.Group();
+    const aaColors = [0xfb7185, 0xf43f5e, 0xfb923c, 0xfacc15, 0x38bdf8, 0xe879f9];
+    const chainBalls = [];
+    for (let i = 0; i < 9; i++) {
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 16, 16),
+        new THREE.MeshStandardMaterial({ color: aaColors[i % aaColors.length], roughness: 0.28 })
+      );
+      ball.position.set(Math.sin(i * 0.7) * 0.45, 1.35 + i * 0.34, 0.4 + Math.cos(i * 0.6) * 0.25);
+      chainGroup.add(ball);
+      chainBalls.push(ball);
+    }
+    riboGroup.add(chainGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      // Reset trạng thái hiển thị cho từng giai đoạn
+      tRNA_E.visible = (st.mode === 'elongate' || st.mode === 'terminate');
+      tRNA_A.visible = (st.mode === 'bindA' || st.mode === 'elongate');
+      tRNA_P.visible = (st.mode !== 'overview');
+      chainGroup.visible = (st.mode === 'elongate' || st.mode === 'terminate');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        riboGroup.rotation.y += delta * 0.14 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Nội suy tách / hợp hai tiểu đơn vị tùy giai đoạn
+      const targetLargeY = (mode === 'overview' || mode === 'terminate') ? 1.85 : 1.15;
+      const targetSmallY = (mode === 'overview' || mode === 'terminate') ? -1.45 : -1.05;
+      largeSubunit.position.y = THREE.MathUtils.lerp(largeSubunit.position.y, targetLargeY, 0.05);
+      smallSubunit.position.y = THREE.MathUtils.lerp(smallSubunit.position.y, targetSmallY, 0.05);
+
+      // Chuyển động sợi mARN và các tARN trong pha kéo dài
+      if (mode === 'elongate') {
+        mrnaGroup.position.x = Math.sin(elapsed * 0.8 * speed) * 0.35;
+        tRNA_E.position.x = -1.25 - Math.abs(Math.sin(elapsed * 0.8 * speed)) * 0.55;
+      } else {
+        mrnaGroup.position.x = THREE.MathUtils.lerp(mrnaGroup.position.x, 0, 0.08);
+        tRNA_E.position.x = -1.15;
+      }
+
+      // Hiệu ứng chuỗi polypeptide bay lên khi kết thúc dịch mã
+      const chainTargetY = mode === 'terminate' ? 1.6 + Math.sin(elapsed * 1.5) * 0.15 : 0;
+      chainGroup.position.y = THREE.MathUtils.lerp(chainGroup.position.y, chainTargetY, 0.04);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
