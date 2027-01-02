@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Glyoxysome (Glioxixom)</title>
+  <style>
+    :root {
+      --bg-panel: rgba(34, 28, 12, 0.82);
+      --border-panel: rgba(250, 204, 21, 0.34);
+      --accent: #facc15;
+      --accent-hover: #eab308;
+      --text-main: #fefce8;
+      --text-muted: #fef08a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #3b3010 0%, #120e04 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #fef9c3;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #422006;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #fef9c3;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(254, 240, 138, 0.22);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #fef08a;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(250, 204, 21, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #422006;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(254, 240, 138, 0.22);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Glyoxysome (Glioxixom)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Glyoxysome</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span>Màng đơn lipid</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>Giọt lipid dự trữ</div>
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Acid béo</div>
+      <div class="legend-item"><span class="dot" style="background:#a855f7;"></span>Enzyme glyoxylate</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Acetyl-CoA</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Succinate → Đường</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Cấu trúc màng đơn & liên kết với Giọt Lipid",
+        desc: "Glyoxysome (glioxixom) là một dạng chuyên hóa của peroxisome, có màng đơn bao bọc, chủ yếu gặp ở thực vật (nhất là trong hạt có dầu đang nảy mầm như đậu, hướng dương, thầu dầu). Bào quan thường nằm áp sát các giọt lipid dự trữ (màu vàng) để lấy nguyên liệu chuyển hóa.",
+        camPos: new THREE.Vector3(-0.6, 2.4, 9.6),
+        target: new THREE.Vector3(0.2, 0, 0),
+        mode: "overview"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Vận chuyển acid béo từ giọt lipid vào trong",
+        desc: "Lipid dự trữ trong giọt dầu được thủy phân thành glycerol và các chuỗi acid béo (màu cam). Nhờ các protein vận chuyển xuyên màng, acid béo được đưa xuyên qua màng đơn vào bên trong chất nền của glyoxysome.",
+        camPos: new THREE.Vector3(-4.8, 2.0, 7.2),
+        target: new THREE.Vector3(-1.2, 0, 0),
+        mode: "import"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "β-oxy hóa acid béo tạo Acetyl-CoA",
+        desc: "Trong chất nền, hệ enzyme β-oxy hóa cắt ngắn dần các chuỗi acid béo thành các phân tử Acetyl-CoA (2 carbon, màu xanh dương). Quá trình này cũng tạo ra H₂O₂ và được enzyme Catalase phân giải ngay lập tức thành H₂O + O₂.",
+        camPos: new THREE.Vector3(2.8, 2.0, 6.8),
+        target: new THREE.Vector3(0.2, 0, 0),
+        mode: "betaox"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Chu trình Glyoxylate (Đặc trưng của thực vật)",
+        desc: "Hai enzyme đặc hiệu chỉ có ở thực vật là Isocitrate lyase và Malate synthase (màu tím) thực hiện chu trình glyoxylate: chuyển hóa 2 phân tử Acetyl-CoA thành 1 phân tử Succinate (4 carbon) mà không làm mất CO₂.",
+        camPos: new THREE.Vector3(0, 1.5, 6.5),
+        target: new THREE.Vector3(0.4, 0, 0),
+        mode: "cycle"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Xuất Succinate sang ti thể để tổng hợp đường",
+        desc: "Phân tử Succinate (màu xanh lá) rời khỏi glyoxysome đi sang ti thể và tế bào chất để tiếp tục tham gia tân tạo đường (gluconeogenesis), cung cấp glucose nuôi cây mầm cho đến khi lá non quang hợp được.",
+        camPos: new THREE.Vector3(4.5, 2.8, 8.2),
+        target: new THREE.Vector3(1.4, 0, 0),
+        mode: "export"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 20;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xfef9c3, 0.78));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(8, 12, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0xfacc15, 1.3, 25);
+    rimLight.position.set(-7, 4, -7);
+    scene.add(rimLight);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // --- 1. MÀNG ĐƠN GLYOXYSOME (CẮT MỞ PHÍA TRƯỚC) ---
+    const glyoxyGroup = new THREE.Group();
+    glyoxyGroup.position.set(0.6, 0, 0);
+    rootGroup.add(glyoxyGroup);
+
+    const membraneGeo = new THREE.SphereGeometry(2.25, 48, 36, Math.PI * 0.28, Math.PI * 1.44);
+    const membraneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd97706,
+      emissive: 0x451a03,
+      roughness: 0.3,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide
+    });
+    const membrane = new THREE.Mesh(membraneGeo, membraneMat);
+    membrane.rotation.y = Math.PI * 0.5;
+    glyoxyGroup.add(membrane);
+
+    // Protein vận chuyển xuyên màng
+    const transGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.5, 16);
+    const transMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+    const transCoords = [
+      [-2.1, 0.2, 0.5],
+      [-2.0, -0.5, -0.4],
+      [1.9, 0.6, -0.5],
+      [1.8, -0.8, 0.6],
+      [0.1, 2.2, -0.3]
+    ];
+    transCoords.forEach(([x, y, z]) => {
+      const p = new THREE.Mesh(transGeo, transMat);
+      const pos = new THREE.Vector3(x, y, z);
+      p.position.copy(pos);
+      p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+      glyoxyGroup.add(p);
+    });
+
+    // --- 2. GIỌT LIPID DỰ TRỮ (LIPID DROPLET) ÁP SÁT BÊN TRÁI ---
+    const lipidGroup = new THREE.Group();
+    const lipidMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15,
+      emissive: 0x713f12,
+      roughness: 0.18,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.92
+    });
+    const lipidDrop = new THREE.Mesh(new THREE.SphereGeometry(1.35, 36, 28), lipidMat);
+    lipidGroup.add(lipidDrop);
+    lipidGroup.position.set(-3.1, -0.1, 0.2);
+    rootGroup.add(lipidGroup);
+
+    // --- 3. VÒNG CHU TRÌNH GLYOXYLATE (TRUNG TÂM CHẤT NỀN) ---
+    const cycleRing = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.45 });
+    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.045, 12, 48), ringMat);
+    cycleRing.add(ringMesh);
+    glyoxyGroup.add(cycleRing);
+
+    // Enzyme đặc trưng (Isocitrate lyase, Malate synthase)
+    const enzGeo = new THREE.DodecahedronGeometry(0.22, 0);
+    const enzMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x3b0764, roughness: 0.28 });
+    const cycleEnzymes = [];
+    for (let i = 0; i < 6; i++) {
+      const e = new THREE.Mesh(enzGeo, enzMat);
+      const a = (i / 6) * Math.PI * 2;
+      e.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0);
+      e.userData = { angle: a };
+      cycleRing.add(e);
+      cycleEnzymes.push(e);
+    }
+
+    // --- 4. CHUỖI ACID BÉO ĐI TỪ GIỌT LIPID VÀO TRONG ---
+    const fattyGroup = new THREE.Group();
+    const fattyGeo = new THREE.TorusKnotGeometry(0.16, 0.05, 20, 6);
+    const fattyMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.35 });
+    const fattyAcids = [];
+    for (let i = 0; i < 7; i++) {
+      const f = new THREE.Mesh(fattyGeo, fattyMat);
+      f.userData = { phase: i / 7, yOff: (i - 3) * 0.28, zOff: Math.sin(i * 1.4) * 0.35 };
+      fattyGroup.add(f);
+      fattyAcids.push(f);
+    }
+    rootGroup.add(fattyGroup);
+
+    // --- 5. PHÂN TỬ ACETYL-CoA (XANH DƯƠNG) ---
+    const acetylGroup = new THREE.Group();
+    const acGeo = new THREE.SphereGeometry(0.13, 12, 12);
+    const acMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const acetyls = [];
+    for (let i = 0; i < 12; i++) {
+      const a = new THREE.Mesh(acGeo, acMat);
+      a.userData = { angle: (i / 12) * Math.PI * 2, radius: 0.5 + (i % 3) * 0.35 };
+      acetylGroup.add(a);
+      acetyls.push(a);
+    }
+    glyoxyGroup.add(acetylGroup);
+
+    // --- 6. PHÂN TỬ SUCCINATE (XANH LÁ - XUẤT SANG TI THỂ) ---
+    const succinateGroup = new THREE.Group();
+    const sucGeo = new THREE.SphereGeometry(0.15, 14, 14);
+    const sucMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16, roughness: 0.25 });
+    const succinates = [];
+    for (let i = 0; i < 10; i++) {
+      const s = new THREE.Mesh(sucGeo, sucMat);
+      s.userData = { phase: i / 10, yOff: (i - 4.5) * 0.28, zOff: Math.cos(i * 1.7) * 0.55 };
+      succinateGroup.add(s);
+      succinates.push(s);
+    }
+    glyoxyGroup.add(succinateGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      fattyGroup.visible = (st.mode === 'import' || st.mode === 'betaox');
+      acetylGroup.visible = (st.mode === 'betaox' || st.mode === 'cycle');
+      cycleRing.visible = (st.mode !== 'import');
+      succinateGroup.visible = (st.mode === 'export' || st.mode === 'cycle');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        rootGroup.rotation.y += delta * 0.12 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Xoay vòng chu trình glyoxylate
+      const cycleSpeed = mode === 'cycle' ? 1.1 : 0.3;
+      cycleRing.rotation.z -= delta * cycleSpeed * speed;
+      const ringScale = mode === 'cycle' ? 1.2 : 1.0;
+      cycleRing.scale.setScalar(THREE.MathUtils.lerp(cycleRing.scale.x, ringScale, 0.06));
+
+      // Acid béo di chuyển từ giọt lipid (trái) vào glyoxysome (phải)
+      if (fattyGroup.visible) {
+        fattyAcids.forEach((f) => {
+          const d = f.userData;
+          const t = (elapsed * 0.4 * speed + d.phase) % 1;
+          f.position.set(-2.4 + t * 2.9, d.yOff, d.zOff);
+          f.rotation.x += delta * 1.4;
+          f.rotation.y += delta * 1.1;
+        });
+      }
+
+      // Acetyl-CoA xoay quanh vùng trung tâm
+      if (acetylGroup.visible) {
+        acetyls.forEach((a) => {
+          const d = a.userData;
+          const ang = d.angle + elapsed * 1.2 * speed;
+          a.position.set(
+            Math.cos(ang) * d.radius,
+            Math.sin(ang) * d.radius,
+            Math.sin(ang * 2) * 0.25
+          );
+        });
+      }
+
+      // Succinate xuất ra bên phải hướng sang ti thể
+      if (succinateGroup.visible) {
+        succinates.forEach((s) => {
+          const d = s.userData;
+          const t = (elapsed * 0.42 * speed + d.phase) % 1;
+          const x = mode === 'export' ? (0.4 + t * 3.8) : (0.6 + t * 1.8);
+          s.position.set(x, d.yOff, d.zOff);
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
