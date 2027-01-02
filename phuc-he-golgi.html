@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Phức Hệ Golgi</title>
+  <style>
+    :root {
+      --bg-panel: rgba(30, 20, 14, 0.8);
+      --border-panel: rgba(251, 146, 60, 0.32);
+      --accent: #fb923c;
+      --accent-hover: #f97316;
+      --text-main: #fff7ed;
+      --text-muted: #fed7aa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #2d1a0e 0%, #0d0704 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #ffedd5;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 340px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #431407;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #ffedd5;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(254, 215, 170, 0.2);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #fed7aa;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(251, 146, 60, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(251, 146, 60, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #431407;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(254, 215, 170, 0.2);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Phức Hệ Golgi (Golgi Apparatus)</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc phân cực của Golgi</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Túi đến (từ ER)</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>Vùng Cis (mặt nhập)</div>
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Vùng Medial (giữa)</div>
+      <div class="legend-item"><span class="dot" style="background:#ef4444;"></span>Vùng Trans (mặt xuất)</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Túi tiết (xuất bào)</div>
+      <div class="legend-item"><span class="dot" style="background:#c084fc;"></span>Tiêu thể (Lysosome)</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Tổng quan cấu trúc phân cực của Golgi",
+        desc: "Phức hệ Golgi gồm 4–8 túi dẹt có màng đơn (cisternae) xếp chồng song song nhưng tách biệt nhau. Bào quan có tính phân cực rõ rệt: Mặt Cis (màu vàng, hướng về mạng lưới nội chất) là nơi tiếp nhận, và Mặt Trans (màu đỏ, hướng về màng sinh chất) là nơi phân phối sản phẩm.",
+        camPos: new THREE.Vector3(0, 4.5, 11.2),
+        target: new THREE.Vector3(0, 0, 0),
+        focus: "all"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Tiếp nhận túi vận chuyển tại mặt Cis",
+        desc: "Các túi vận chuyển (màu xanh dương) mang protein và lipid sơ khai tách ra từ mạng lưới nội chất (ER), di chuyển đến mặt Cis và dung hợp vào màng túi dẹt đầu tiên để đưa vật chất vào bên trong lòng Golgi.",
+        camPos: new THREE.Vector3(-1.5, 6.2, 6.5),
+        target: new THREE.Vector3(0, 1.5, 0),
+        focus: "cis"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Biến đổi hóa học tại vùng giữa (Medial)",
+        desc: "Khi di chuyển qua các túi dẹt vùng giữa (màu cam), protein và lipid được hệ enzyme đặc hiệu biến đổi hoàn thiện: gắn thêm chuỗi đường (glycosyl hóa tạo glycoprotein/glycolipid), gắn nhóm phosphate hoặc cắt gọt thành dạng hoạt động.",
+        camPos: new THREE.Vector3(5.8, 1.8, 7.6),
+        target: new THREE.Vector3(0, 0, 0),
+        focus: "medial"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Phân loại & gắn nhãn tại mặt Trans",
+        desc: "Tại mặt Trans (màu đỏ), các phân tử hoàn chỉnh được phân loại chính xác và gắn 'thẻ địa chỉ' phân tử để đóng gói vào các loại túi riêng biệt phù hợp với đích đến bên trong hoặc bên ngoài tế bào.",
+        camPos: new THREE.Vector3(2.2, -4.2, 7.8),
+        target: new THREE.Vector3(0, -1.5, 0),
+        focus: "trans"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Nảy chồi túi tiết & hình thành tiêu thể",
+        desc: "Từ mặt Trans, các túi tiết (màu xanh lá) nảy chồi hướng ra màng sinh chất để thực hiện xuất bào hoặc bổ sung màng mới. Đồng thời, các túi chứa enzyme thủy phân (màu tím) tách ra tạo thành tiêu thể (Lysosome) nội bào.",
+        camPos: new THREE.Vector3(-3.5, -3.5, 8.8),
+        target: new THREE.Vector3(0, -2.1, 0),
+        focus: "outgoing"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 22;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xffedd5, 0.78));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(10, 14, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0xfb923c, 1.5, 30);
+    rimLight.position.set(-8, 3, -9);
+    scene.add(rimLight);
+
+    const golgiGroup = new THREE.Group();
+    scene.add(golgiGroup);
+
+    // --- 1. HỆ THỐNG TÚI DẸT (CISTERNAE) UỐN CONG ---
+    const cisternaeLayers = [
+      { y: 1.55, w: 3.1, d: 1.5, curve: 0.42, color: 0xfacc15, region: "cis" },    // Cis
+      { y: 0.92, w: 3.6, d: 1.75, curve: 0.5, color: 0xf59e0b, region: "cis" },
+      { y: 0.28, w: 4.0, d: 1.9, curve: 0.55, color: 0xfb923c, region: "medial" }, // Medial
+      { y: -0.36, w: 4.1, d: 1.95, curve: 0.52, color: 0xf97316, region: "medial" },
+      { y: -1.0, w: 3.7, d: 1.8, curve: 0.45, color: 0xea580c, region: "trans" },  // Trans
+      { y: -1.62, w: 3.2, d: 1.55, curve: 0.38, color: 0xef4444, region: "trans" }
+    ];
+
+    const cisternaeMeshes = [];
+
+    cisternaeLayers.forEach((cfg) => {
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: cfg.color,
+        emissive: 0x2b0b00,
+        roughness: 0.32,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.94
+      });
+
+      // Tạo hình đĩa dẹt phình 2 đầu và hơi uốn cong dạng túi Golgi
+      const geo = new THREE.SphereGeometry(1, 36, 20);
+      const posAttr = geo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        let x = posAttr.getX(i);
+        let y = posAttr.getY(i);
+        let z = posAttr.getZ(i);
+
+        // Làm phình nhẹ hai mép ngoài như đầu túi Golgi thực tế
+        const edgeBulge = 1.0 + Math.pow(Math.abs(x), 2.5) * 0.65;
+        y *= 0.24 * edgeBulge;
+        // Độ cong theo chiều ngang (mặt cis lõm/lồi nhẹ hướng về ER)
+        y -= (x * x) * cfg.curve;
+
+        posAttr.setXYZ(i, x * cfg.w, y, z * cfg.d);
+      }
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = cfg.y;
+      mesh.userData = { region: cfg.region };
+      golgiGroup.add(mesh);
+      cisternaeMeshes.push(mesh);
+    });
+
+    // --- 2. TÚI VẬN CHUYỂN ĐẾN (TỪ ER TỚI MẶT CIS) ---
+    const incomingGroup = new THREE.Group();
+    const inMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      emissive: 0x082f49,
+      roughness: 0.25
+    });
+    const vesicleGeo = new THREE.SphereGeometry(0.24, 16, 16);
+    const inVesicles = [];
+    for (let i = 0; i < 6; i++) {
+      const v = new THREE.Mesh(vesicleGeo, inMat);
+      v.userData = {
+        phase: i / 6,
+        xOff: (i - 2.5) * 0.85,
+        zOff: (Math.sin(i * 1.7)) * 0.65
+      };
+      incomingGroup.add(v);
+      inVesicles.push(v);
+    }
+    golgiGroup.add(incomingGroup);
+
+    // --- 3. TÚI TRUNG GIAN DI CHUYỂN QUA MÉP CÁC CHỒNG TÚI ---
+    const intraGroup = new THREE.Group();
+    const intraMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.3 });
+    const intraGeo = new THREE.SphereGeometry(0.16, 12, 12);
+    const intraVesicles = [];
+    for (let i = 0; i < 8; i++) {
+      const v = new THREE.Mesh(intraGeo, intraMat);
+      v.userData = {
+        side: i % 2 === 0 ? 1 : -1,
+        phase: (i / 8),
+        zOff: (Math.cos(i * 1.4)) * 0.6
+      };
+      intraGroup.add(v);
+      intraVesicles.push(v);
+    }
+    golgiGroup.add(intraGroup);
+
+    // --- 4. TÚI TIẾT XUẤT BÀO & TIÊU THỂ (TÁCH RA TỪ MẶT TRANS) ---
+    const outgoingGroup = new THREE.Group();
+    const secMat = new THREE.MeshPhysicalMaterial({ color: 0x4ade80, emissive: 0x052e16, roughness: 0.25 });
+    const lysoMat = new THREE.MeshPhysicalMaterial({ color: 0xc084fc, emissive: 0x3b0764, roughness: 0.25 });
+
+    const outVesicles = [];
+    for (let i = 0; i < 8; i++) {
+      const isLyso = i % 3 === 0;
+      const v = new THREE.Mesh(
+        new THREE.SphereGeometry(isLyso ? 0.31 : 0.24, 16, 16),
+        isLyso ? lysoMat : secMat
+      );
+      v.userData = {
+        phase: i / 8,
+        xDir: (i - 3.5) * 0.55,
+        zDir: Math.sin(i * 2.1) * 0.9
+      };
+      outgoingGroup.add(v);
+      outVesicles.push(v);
+    }
+    golgiGroup.add(outgoingGroup);
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      // Làm nổi bật vùng túi dẹt tương ứng với giai đoạn
+      cisternaeMeshes.forEach((m) => {
+        if (st.focus === "all" || st.focus === "outgoing" || m.userData.region === st.focus) {
+          m.material.opacity = 0.95;
+        } else {
+          m.material.opacity = 0.35;
+        }
+      });
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      if (isPlaying) {
+        golgiGroup.rotation.y += delta * 0.14 * speed;
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // 1. Hoạt ảnh túi đến từ ER rơi xuống mặt Cis
+      inVesicles.forEach((v) => {
+        const d = v.userData;
+        const t = (elapsed * 0.38 * speed + d.phase) % 1;
+        v.position.set(d.xOff * (1 - t * 0.25), 3.6 - t * 1.9, d.zOff);
+        v.scale.setScalar(t > 0.88 ? (1 - t) / 0.12 : 1.0);
+      });
+
+      // 2. Hoạt ảnh túi trung gian chạy dọc mép ngoài các túi dẹt
+      intraVesicles.forEach((v) => {
+        const d = v.userData;
+        const t = (elapsed * 0.3 * speed + d.phase) % 1;
+        const x = d.side * (3.95 + Math.sin(t * Math.PI) * 0.55);
+        const y = 1.4 - t * 2.9;
+        v.position.set(x, y, d.zOff);
+      });
+
+      // 3. Hoạt ảnh túi tiết & tiêu thể nảy chồi từ mặt Trans đi xuống
+      outVesicles.forEach((v) => {
+        const d = v.userData;
+        const t = (elapsed * 0.34 * speed + d.phase) % 1;
+        v.position.set(d.xDir * (0.4 + t * 1.3), -1.75 - t * 2.35, d.zDir * t);
+        const s = t < 0.12 ? t / 0.12 : (t > 0.85 ? (1 - t) / 0.15 : 1.0);
+        v.scale.setScalar(Math.max(0.01, s));
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
