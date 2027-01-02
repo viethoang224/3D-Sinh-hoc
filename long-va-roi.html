@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Cấu Trúc & Chức Năng Lông và Roi</title>
+  <style>
+    :root {
+      --bg-panel: rgba(12, 26, 36, 0.82);
+      --border-panel: rgba(56, 189, 248, 0.34);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text-main: #f0f9ff;
+      --text-muted: #bae6fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0d2b3e 0%, #050f18 100%);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Thanh tiêu đề góc trên bên trái */
+    .header-panel {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 345px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .header-panel h1 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .header-panel p {
+      font-size: 0.82rem;
+      color: #e0f2fe;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+
+    /* Bảng thông tin sinh học bên phải */
+    .info-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 345px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #082f49;
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .info-panel h2 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .info-panel p {
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #e0f2fe;
+      margin-bottom: 10px;
+    }
+
+    .legend-list {
+      border-top: 1px solid rgba(186, 230, 253, 0.22);
+      padding-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      font-size: 0.76rem;
+      color: #bae6fd;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Thanh điều khiển phía dưới */
+    .controls-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+
+    button {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text-main);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-left: 6px;
+      border-left: 1px solid rgba(186, 230, 253, 0.22);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 90px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+      .header-panel {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Nạp Three.js và OrbitControls qua Import Map cùng phiên bản -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="header-panel">
+    <h1>Cấu Trúc & Chức Năng Lông và Roi</h1>
+    <p>Kéo chuột để xoay 360°, cuộn để phóng to/thu nhỏ, giữ chuột phải để di chuyển góc nhìn.</p>
+  </div>
+
+  <div class="info-panel">
+    <span class="step-badge" id="step-badge">Bước 1 / 5</span>
+    <h2 id="step-title">Tổng quan cấu trúc Lông & Roi</h2>
+    <p id="step-desc"></p>
+    <div class="legend-list">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>9 cặp vi ống ngoại vi</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span>2 vi ống trung tâm</div>
+      <div class="legend-item"><span class="dot" style="background:#f43f5e;"></span>Tay protein Dynein</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>Nan hoa hướng tâm</div>
+      <div class="legend-item"><span class="dot" style="background:#fb923c;"></span>Thể gốc (9 × 3)</div>
+      <div class="legend-item"><span class="dot" style="background:#a78bfa;"></span>Màng sinh chất bao ngoài</div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <button id="btn-prev">◀ Trước</button>
+    <button id="btn-play" class="primary">⏸ Tạm dừng</button>
+    <button id="btn-next">Tiếp theo ▶</button>
+    <button id="btn-reset">↺ Đặt lại góc nhìn</button>
+    <div class="speed-control">
+      <label for="speed-slider">Tốc độ:</label>
+      <input type="range" id="speed-slider" min="0.25" max="3" step="0.25" value="1" />
+      <span id="speed-val">1.0x</span>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- DỮ LIỆU 5 GIAI ĐOẠN KHÁM PHÁ ---
+    const stages = [
+      {
+        badge: "Bước 1 / 5",
+        title: "Cấu trúc tổng quan: Trục sợi & Thể gốc",
+        desc: "Lông (cilia) và roi (flagella) là các phần phụ dạng sợi nhô ra từ bề mặt tế bào nhân thực, được bao bọc bởi màng sinh chất. Phía dưới gốc là thể gốc (basal body, màu cam) có cấu trúc 9 × 3 giống trung tử giúp neo chặt vào tế bào.",
+        camPos: new THREE.Vector3(4.5, 2.2, 8.2),
+        target: new THREE.Vector3(0, 0.2, 0),
+        mode: "overview"
+      },
+      {
+        badge: "Bước 2 / 5",
+        title: "Mặt cắt trục sợi Axoneme: Công thức 9 + 2",
+        desc: "Nhìn dọc mặt cắt ngang thấy rõ cấu trúc 9 + 2 kinh điển: 9 cặp vi ống đôi ngoại vi (màu xanh dương) xếp vòng tròn, 1 cặp vi ống đơn trung tâm (màu vàng) ở giữa, liên kết với nhau bởi các nan hoa hướng tâm (màu xanh lá).",
+        camPos: new THREE.Vector3(0, 7.6, 0.5),
+        target: new THREE.Vector3(0, 1.0, 0),
+        mode: "cross_section"
+      },
+      {
+        badge: "Bước 3 / 5",
+        title: "Cơ chế vận động: Tay Dynein & ATP",
+        desc: "Giữa các cặp vi ống đôi ngoại vi gắn các protein vận động Dynein (tay màu đỏ hồng). Khi phân giải ATP, tay dynein bước đi dọc theo cặp vi ống kế cận. Vì các cặp vi ống bị giữ bởi cầu nối protein nên sự trượt chuyển thành chuyển động uốn cong.",
+        camPos: new THREE.Vector3(0, 5.2, 3.6),
+        target: new THREE.Vector3(0, 1.4, 0),
+        mode: "dynein"
+      },
+      {
+        badge: "Bước 4 / 5",
+        title: "Chuyển động của Roi (Flagella)",
+        desc: "Roi thường dài hơn lông (10–200 µm) và có số lượng ít (1–2 chiếc/tế bào, như ở tinh trùng hoặc trùng roi). Roi chuyển động theo kiểu uốn sóng hình sin liên tục dọc theo trục, tạo lực đẩy tế bào bơi về phía trước.",
+        camPos: new THREE.Vector3(0, 1.8, 10.6),
+        target: new THREE.Vector3(0, 0.6, 0),
+        mode: "flagellum"
+      },
+      {
+        badge: "Bước 5 / 5",
+        title: "Chuyển động của Lông (Cilia)",
+        desc: "Lông ngắn hơn (2–10 µm) nhưng số lượng rất nhiều, phủ kín bề mặt tế bào (như biểu mô khí quản, trùng giày). Lông đập nhịp nhàng kiểu mái chèo theo sóng đồng bộ để đẩy dịch nhầy, bụi bẩn ra khỏi đường hô hấp hoặc giúp tế bào di chuyển.",
+        camPos: new THREE.Vector3(0, 2.2, 9.8),
+        target: new THREE.Vector3(0, 0.3, 0),
+        mode: "cilia"
+      }
+    ];
+
+    // --- KHỞI TẠO SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.copy(stages[0].camPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 22;
+
+    // --- ÁNH SÁNG ---
+    scene.add(new THREE.AmbientLight(0xe0f2fe, 0.8));
+    const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    mainLight.position.set(8, 12, 10);
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.5, 25);
+    rimLight.position.set(-7, 4, -7);
+    scene.add(rimLight);
+
+    // --- NHÓM 1: MÔ HÌNH 3D AXONEME (9 + 2) & THỂ GỐC (9 x 3) ---
+    const axonemeGroup = new THREE.Group();
+    scene.add(axonemeGroup);
+
+    // Màng sinh chất bao ngoài mờ
+    const sheath = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.85, 1.85, 4.4, 32, 1, true),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xa78bfa,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.2,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    sheath.position.y = 0.95;
+    axonemeGroup.add(sheath);
+
+    // 9 cặp vi ống đôi ngoại vi (A-B)
+    const doubletMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, roughness: 0.3 });
+    const spokeMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16 });
+    const dyneinMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x4c0519, roughness: 0.25 });
+    const tubeGeo = new THREE.CylinderGeometry(0.14, 0.14, 4.3, 12);
+
+    const dyneinArms = [];
+    const ringR = 1.28;
+
+    for (let i = 0; i < 9; i++) {
+      const angle = (i / 9) * Math.PI * 2;
+      const pair = new THREE.Group();
+
+      // Ống A & Ống B sát nhau
+      const tubA = new THREE.Mesh(tubeGeo, doubletMat);
+      tubA.position.set(-0.12, 0.95, 0);
+      const tubB = new THREE.Mesh(tubeGeo, doubletMat);
+      tubB.position.set(0.12, 0.95, 0);
+      pair.add(tubA, tubB);
+
+      // Nan hoa hướng tâm (radial spoke) nối vào cặp trung tâm
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), spokeMat);
+      spoke.rotation.z = Math.PI / 2;
+      spoke.position.set(0, 2.2, 0.55);
+      spoke.rotation.y = Math.PI / 2;
+      pair.add(spoke);
+
+      // Tay protein vận động Dynein (màu đỏ hồng) vươn sang cặp kế cận
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.12), dyneinMat);
+      arm.position.set(0.35, 2.4, 0);
+      pair.add(arm);
+      dyneinArms.push(arm);
+
+      pair.position.set(Math.cos(angle) * ringR, 0, Math.sin(angle) * ringR);
+      pair.rotation.y = -angle + Math.PI / 2;
+      axonemeGroup.add(pair);
+    }
+
+    // 1 cặp vi ống đơn trung tâm (+2)
+    const centerMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, roughness: 0.25 });
+    const centerA = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 4.3, 12), centerMat);
+    centerA.position.set(-0.2, 0.95, 0);
+    const centerB = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 4.3, 12), centerMat);
+    centerB.position.set(0.2, 0.95, 0);
+    axonemeGroup.add(centerA, centerB);
+
+    // Thể gốc (Basal Body) cấu trúc 9 x 3 ở phía dưới
+    const basalGroup = new THREE.Group();
+    const basalMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0x431407, roughness: 0.35 });
+    const bTubeGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.5, 10);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const triplet = new THREE.Group();
+      for (let j = 0; j < 3; j++) {
+        const bt = new THREE.Mesh(bTubeGeo, basalMat);
+        bt.position.set((j - 1) * 0.15, 0, 0);
+        triplet.add(bt);
+      }
+      triplet.position.set(Math.cos(a) * ringR, -1.95, Math.sin(a) * ringR);
+      triplet.rotation.y = -a + Math.PI / 2 + 0.45;
+      basalGroup.add(triplet);
+    }
+    axonemeGroup.add(basalGroup);
+
+    // --- NHÓM 2: MÔ PHỎNG CHUYỂN ĐỘNG UỐN SÓNG CỦA ROI (BƯỚC 4) ---
+    const flagellumGroup = new THREE.Group();
+    scene.add(flagellumGroup);
+
+    const cellBody = new THREE.Mesh(
+      new THREE.SphereGeometry(1.15, 24, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.3, transparent: true, opacity: 0.88 })
+    );
+    cellBody.scale.set(1.3, 0.9, 0.9);
+    cellBody.position.set(-4.2, 0, 0);
+    flagellumGroup.add(cellBody);
+
+    const tailSegments = [];
+    const segGeo = new THREE.SphereGeometry(0.16, 12, 12);
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16 });
+    for (let i = 0; i < 36; i++) {
+      const s = new THREE.Mesh(segGeo, tailMat);
+      s.scale.setScalar(1.0 - (i / 36) * 0.65);
+      flagellumGroup.add(s);
+      tailSegments.push(s);
+    }
+
+    // --- NHÓM 3: MÔ PHỎNG ĐẬP MÁI CHÈO ĐỒNG BỘ CỦA LÔNG (BƯỚC 5) ---
+    const ciliaGroup = new THREE.Group();
+    scene.add(ciliaGroup);
+
+    const membraneBase = new THREE.Mesh(
+      new THREE.BoxGeometry(8.5, 0.7, 3.2),
+      new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, roughness: 0.4, transparent: true, opacity: 0.82 })
+    );
+    membraneBase.position.y = -1.2;
+    ciliaGroup.add(membraneBase);
+
+    const ciliaStrands = [];
+    const cMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49 });
+    for (let x = -3.6; x <= 3.6; x += 0.6) {
+      for (let z = -1.0; z <= 1.0; z += 0.65) {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, -0.85, z);
+        const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 2.3, 8), cMat);
+        strand.position.y = 1.15;
+        pivot.add(strand);
+        pivot.userData = { xOffset: x };
+        ciliaGroup.add(pivot);
+        ciliaStrands.push(pivot);
+      }
+    }
+
+    // --- QUẢN LÝ TRẠNG THÁI & GIAO DIỆN ---
+    let currentStage = 0;
+    let isPlaying = true;
+    let speed = 1.0;
+    let stageTimer = 0;
+    const STAGE_DURATION = 8.0;
+
+    const uiBadge = document.getElementById('step-badge');
+    const uiTitle = document.getElementById('step-title');
+    const uiDesc = document.getElementById('step-desc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnReset = document.getElementById('btn-reset');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+
+    function applyStage(index) {
+      currentStage = (index + stages.length) % stages.length;
+      const st = stages[currentStage];
+      uiBadge.textContent = st.badge;
+      uiTitle.textContent = st.title;
+      uiDesc.textContent = st.desc;
+      stageTimer = 0;
+
+      axonemeGroup.visible = (st.mode === 'overview' || st.mode === 'cross_section' || st.mode === 'dynein');
+      flagellumGroup.visible = (st.mode === 'flagellum');
+      ciliaGroup.visible = (st.mode === 'cilia');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+    });
+
+    btnPrev.addEventListener('click', () => applyStage(currentStage - 1));
+    btnNext.addEventListener('click', () => applyStage(currentStage + 1));
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(stages[currentStage].camPos);
+      controls.target.copy(stages[currentStage].target);
+      controls.update();
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      speed = parseFloat(e.target.value);
+      speedVal.textContent = speed.toFixed(2).replace(/\.00$/, '.0') + 'x';
+    });
+
+    applyStage(0);
+
+    // --- VÒNG LẶP RENDER ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+      const mode = stages[currentStage].mode;
+
+      if (isPlaying) {
+        if (mode === 'overview') {
+          axonemeGroup.rotation.y += delta * 0.18 * speed;
+        }
+        stageTimer += delta * speed;
+        if (stageTimer >= STAGE_DURATION) {
+          applyStage(currentStage + 1);
+        }
+        camera.position.lerp(stages[currentStage].camPos, 0.025);
+        controls.target.lerp(stages[currentStage].target, 0.03);
+      }
+
+      // Hoạt ảnh gật tay Dynein (Bước 3)
+      if (mode === 'dynein') {
+        dyneinArms.forEach((arm, idx) => {
+          arm.rotation.z = Math.sin(elapsed * 4.5 * speed + idx * 0.4) * 0.35;
+        });
+      }
+
+      // Hoạt ảnh roi uốn sóng hình sin (Bước 4)
+      if (flagellumGroup.visible) {
+        tailSegments.forEach((s, i) => {
+          const x = -2.85 + i * 0.22;
+          const amp = (i / tailSegments.length) * 1.15;
+          const y = Math.sin(i * 0.35 - elapsed * 6.0 * speed) * amp;
+          s.position.set(x, y, 0);
+        });
+      }
+
+      // Hoạt ảnh lông đập sóng đồng bộ kiểu mái chèo (Bước 5)
+      if (ciliaGroup.visible) {
+        ciliaStrands.forEach((pivot) => {
+          pivot.rotation.z = Math.sin(elapsed * 4.2 * speed - pivot.userData.xOffset * 0.75) * 0.58;
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
